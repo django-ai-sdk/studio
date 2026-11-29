@@ -101,10 +101,9 @@ def _agents() -> list[Any]:
 async def _agent_policy(agent: Any) -> str:
     """The policy the agent's turns run under; "" when unguarded or its hook fails."""
     try:
-        name, _reason = await declared_policy(agent)
+        return await declared_policy(agent)
     except Exception:
         return ""
-    return name
 
 
 @router.get(

@@ -74,7 +74,7 @@ struct OversightReview: Decodable, Identifiable, Hashable {
     let status: String
     let created_at: String
     let resolved_by: String?
-    let agree: Bool?
+    let is_agreed: Bool?
     let note: String?
 }
 

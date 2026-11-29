@@ -17,7 +17,7 @@ from django_ai_sdk.oversight import (
     register_judge,
     resolve_policy,
 )
-from django_ai_sdk.oversight.agents import declared_policy
+from django_ai_sdk.oversight.agents import attribute_policy, declared_policy
 from django_ai_sdk.oversight.conf import deadline_ms
 from django_ai_sdk.oversight.judges import base as judges
 from django_ai_sdk.oversight.judges.base import build_judge
@@ -77,8 +77,9 @@ async def test_an_ordinary_question_passes() -> None:
 
 
 async def test_every_agent_runs_under_the_studio_policy() -> None:
-    policies = {await declared_policy(agent) for agent in registry.all().values()}
-    assert policies == {("studio", "default")}
+    agents = registry.all().values()
+    assert {await declared_policy(agent) for agent in agents} == {"studio"}
+    assert {attribute_policy(agent).source for agent in agents} == {"default"}
 
 
 @pytest.mark.django_db(transaction=True)
