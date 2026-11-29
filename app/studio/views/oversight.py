@@ -12,7 +12,7 @@ from django_ai_sdk.agents.config import get_runtime_agent_class
 from django_ai_sdk.agents.models import AgentSettings
 from django_ai_sdk.agents.registry import registry
 from django_ai_sdk.errors import NotFound
-from django_ai_sdk.oversight import Maybe, Stage
+from django_ai_sdk.oversight import Judge, Stage
 from django_ai_sdk.oversight.agents import agent_key, declared_policy
 from django_ai_sdk.oversight.models import LensAnswer, RuleMatch, Turn
 from django_ai_sdk.oversight.permissions import METRICS, OversightAccess
@@ -150,25 +150,23 @@ async def get_oversight_message_turn(request: HttpRequest, message_id: str) -> A
 
 
 def _judge_name(spec: Any) -> str:
-    """A judge's name: an alias, an optional alias ("judge?"), or the judge's own."""
-    if isinstance(spec, Maybe):
-        return f"{spec.alias}?"
+    """A judge's own name: a judge name, an optional one ("judge?"), a function's name."""
     if isinstance(spec, str):
         return spec
-    if isinstance(spec, dict):
-        return str(spec.get("class", ""))
-    return str(getattr(spec, "display_name", "") or type(spec).__name__)
+    if isinstance(spec, Judge):
+        return spec.name or spec.display_name
+    if alias := getattr(spec, "alias", ""):  # Judge.maybe(alias)
+        return f"{alias}?"
+    return str(getattr(spec, "__name__", "") or type(spec).__name__)
 
 
 def _lens(lens: Any) -> LensSchema:
-    judges = getattr(lens, "judges", None)
-    steps = judges if judges is not None else lens.steps()
     return LensSchema(
         name=lens.name,
         label=str(lens.display_name),
-        question=str(getattr(lens, "question", "")),
+        question=str(lens.question),
         kind=lens.answer.kind,
-        answerers=[_judge_name(spec) for spec in steps],
+        answerers=[_judge_name(spec) for spec in lens.judges],
         detail=_jsonable(lens.describe()),
     )
 
@@ -184,7 +182,9 @@ def _rule(rule: Any) -> RuleSchema:
         notice=str(rule.notice),
         when=_jsonable(rule.when.to_dict()),
         then=_jsonable([action.to_dict() for action in rule.then]),
-        message=str(rule.message or ""),
+        message="; ".join(
+            str(action.message) for action in rule.then if getattr(action, "message", "")
+        ),
     )
 
 
