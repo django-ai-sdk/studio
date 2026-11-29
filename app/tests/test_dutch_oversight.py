@@ -145,7 +145,7 @@ def test_a_stored_definition_may_name_a_dutch_kind() -> None:
 
 def test_the_record_masks_a_bsn_whatever_label_precedes_it() -> None:
     keep = capture_masker("masked")
-    assert keep.text("factuurnummer: 111222333") == "factuurnummer: [BSN]"
+    assert keep("factuurnummer: 111222333") == "factuurnummer: [BSN]"
 
 
 async def test_prose_about_a_wachtwoord_is_not_one() -> None:
