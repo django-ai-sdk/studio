@@ -12,8 +12,9 @@ from django_ai_sdk.agents.config import get_runtime_agent_class
 from django_ai_sdk.agents.models import AgentSettings
 from django_ai_sdk.agents.registry import registry
 from django_ai_sdk.errors import NotFound
-from django_ai_sdk.oversight import Judge, Stage
+from django_ai_sdk.oversight import Stage
 from django_ai_sdk.oversight.agents import agent_key, declared_policy
+from django_ai_sdk.oversight.judges.base import is_function_judge, judge_label
 from django_ai_sdk.oversight.models import LensAnswer, RuleMatch, Turn
 from django_ai_sdk.oversight.permissions import METRICS, OversightAccess
 from django_ai_sdk.oversight.registry import get_policies, get_resolved_policy, run_policy_loaders
@@ -149,14 +150,10 @@ async def get_oversight_message_turn(request: HttpRequest, message_id: str) -> A
 
 
 def _judge_name(spec: Any) -> str:
-    """A judge's own name: a judge name, an optional one ("judge?"), a function's name."""
-    if isinstance(spec, str):
-        return spec
-    if isinstance(spec, Judge):
-        return spec.name or spec.display_name
-    if alias := getattr(spec, "alias", ""):  # Judge.maybe(alias)
-        return f"{alias}?"
-    return str(getattr(spec, "__name__", "") or type(spec).__name__)
+    """The SDK's label for a judge, except that a function shows its own name."""
+    if is_function_judge(spec):
+        return getattr(spec, "__name__", type(spec).__name__)
+    return judge_label(spec)
 
 
 def _lens(lens: Any) -> LensSchema:
