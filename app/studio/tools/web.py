@@ -34,7 +34,7 @@ def search_web(query: Annotated[str, "The research query"]) -> list[dict[str, st
     try:
         docs = _search(query)
     except Exception as exc:
-        logger.warning(f"search_web failed for {query!r}: {exc}")
+        logger.warning("search_web failed for %r: %s", query, exc)
         raise WebSearchError("Web search is unavailable.") from exc
 
     return [

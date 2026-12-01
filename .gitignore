@@ -13,7 +13,6 @@ __pycache__/
 .venv/
 .env
 db.sqlite3*
-logs/
 app/memories/
 app/stores/
 app/showcase.sqlite3*
