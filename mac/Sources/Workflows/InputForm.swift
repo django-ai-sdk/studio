@@ -92,7 +92,6 @@ struct InputFormRows: View {
     let fields: [InputField]
     @Binding var draft: InputDraft
     let problems: [String: String]
-    var onSubmit: () -> Void = {}
 
     var body: some View {
         ForEach(fields) { field in
@@ -125,6 +124,9 @@ struct InputFormRows: View {
         } else if f.type == "int" || f.type == "float" {
             TextField(text: text(f.name), prompt: Text(f.type == "int" ? "0" : "0.0")) { label(f) }
                 .monospacedDigit()
+                #if os(iOS)
+                .keyboardType(f.type == "int" ? .numberPad : .decimalPad)
+                #endif
         } else if f.isJSON {
             VStack(alignment: .leading, spacing: 6) {
                 LabeledContent { Text(f.type == "list" ? "JSON list" : "JSON object").foregroundStyle(.secondary) } label: { label(f) }
@@ -141,7 +143,7 @@ struct InputFormRows: View {
                     #if os(iOS)
                     .padding(.horizontal, 20)
                     #endif
-                ChatStyleField(text: text(f.name), prompt: f.conversation ? "Message" : "Text", onSubmit: onSubmit)
+                ChatStyleField(text: text(f.name), prompt: f.conversation ? "Message" : "Text")
             }
             .padding(.vertical, 8)
             .listRowBackground(Color.clear)
@@ -162,14 +164,12 @@ struct InputFormRows: View {
 private struct ChatStyleField: View {
     @Binding var text: String
     let prompt: String
-    let onSubmit: () -> Void
-    @State private var height: CGFloat = 20
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ComposerTextView(text: $text, height: $height, placeholder: prompt, focusKey: nil,
-                             onSubmit: onSubmit, onPaste: { _ in false })
-                .frame(height: height)
+            TextField(prompt, text: $text, axis: .vertical)
+                .textFieldStyle(.plain)
+                .lineLimit(1...6)
                 .padding(.horizontal, 4)
             Color.clear.frame(height: 28)
         }

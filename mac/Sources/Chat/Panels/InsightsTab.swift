@@ -26,8 +26,7 @@ struct InsightsTab: View {
 
     @ViewBuilder private var content: some View {
         if threadID == nil {
-            ContentUnavailableView("No Checks Yet", systemImage: "checkmark.shield",
-                                   description: Text("Each answer’s oversight checks show up here once you send a message."))
+            PanelNoThread(tab: .insights)
         } else {
             switch model.phase {
             case .idle, .loading:
@@ -106,6 +105,7 @@ private struct InsightsList: View {
             Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
+                .chatPartHitTarget()
                 .help("Reload checks")
         }
         .padding(.horizontal, 2)

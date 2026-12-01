@@ -12,12 +12,20 @@ final class WorkflowsModel {
     }
     var runs: [WorkflowRun] = []
     var selectedRunID: String? {
-        didSet { if selectedRunID != oldValue { run = runs.first { $0.id == selectedRunID } } }
+        didSet {
+            guard selectedRunID != oldValue else { return }
+            run = runs.first { $0.id == selectedRunID }
+            updateError = nil
+        }
     }
     var run: WorkflowRun?
     var pollGeneration = 0
     var busy = false
     var error: String?
+    var actionError: String?
+    var actionTitle = "Something Went Wrong"
+    var updateError: String?
+    private var lastAction: (() async -> Void)?
 
     var selected: WorkflowItem? { workflows.first { $0.id == selectedID } }
 
@@ -54,11 +62,31 @@ final class WorkflowsModel {
         }
     }
 
+    private func act(_ title: String, _ work: @escaping (API) async throws -> Void) async {
+        guard let api else { return }
+        lastAction = { [weak self] in await self?.act(title, work) }
+        do {
+            actionError = nil
+            try await work(api)
+        } catch {
+            if !Task.isCancelled {
+                actionTitle = title
+                actionError = error.localizedDescription
+            }
+        }
+    }
+
+    func retryLastAction() {
+        guard let lastAction else { return }
+        Task { await lastAction() }
+    }
+
     func start(_ workflow: WorkflowItem, inputs: [String: JSON]) async {
         busy = true
         defer { busy = false }
-        await attempt { api in
+        await act("Couldn’t Start the Run") { [weak self] api in
             let ref = try await api.startWorkflow(key: workflow.slug, inputs: inputs)
+            guard let self else { return }
             await loadRuns()
             selectedRunID = ref.run_id
             pollGeneration += 1
@@ -72,29 +100,37 @@ final class WorkflowsModel {
                 let fresh = try await api.workflowRun(id)
                 guard selectedRunID == id, !Task.isCancelled else { return }
                 run = fresh
+                updateError = nil
                 if let i = runs.firstIndex(where: { $0.id == id }) { runs[i] = fresh }
                 guard let wait = fresh.pollInterval else { return }
                 try await Task.sleep(for: wait)
             } catch {
                 if Task.isCancelled { return }
-                self.error = error.localizedDescription
+                updateError = error.localizedDescription
                 return
             }
         }
     }
 
     func cancel(_ id: String) async {
-        await attempt { api in _ = try await api.cancelWorkflowRun(id) }
+        await act("Couldn’t Cancel the Run") { api in _ = try await api.cancelWorkflowRun(id) }
         pollGeneration += 1
     }
 
     func resume(_ id: String) async {
-        await attempt { api in _ = try await api.resumeWorkflowRun(id) }
+        await act("Couldn’t Resume the Run") { api in _ = try await api.resumeWorkflowRun(id) }
         pollGeneration += 1
     }
 
     func decide(_ id: String, step: String, approved: Bool) async {
-        await attempt { api in _ = try await api.decideWorkflowStep(run: id, step: step, approved: approved) }
+        await act(approved ? "Couldn’t Approve “\(step)”" : "Couldn’t Reject “\(step)”") { api in
+            _ = try await api.decideWorkflowStep(run: id, step: step, approved: approved)
+        }
+        pollGeneration += 1
+    }
+
+    func followAgain() {
+        updateError = nil
         pollGeneration += 1
     }
 }

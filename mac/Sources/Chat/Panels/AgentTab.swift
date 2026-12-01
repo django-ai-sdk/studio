@@ -12,31 +12,38 @@ struct AgentTab: View {
     @State private var memories: [ThreadMemory] = []
     @State private var error: String?
     @State private var switching = false
+    @State private var switchError: String?
+    @State private var switchTarget: String?
 
     private var agentID: String? { chat.agentID }
     private var listed: Agent? { app.agents.first { $0.id == agentID } }
     private var name: String { info?.name ?? listed?.name ?? "Agent" }
 
     var body: some View {
-        Form {
+        Group {
             if let agentID {
-                header(agentID)
+                Form {
+                    header(agentID)
+                    if let error {
+                        Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+                    }
+                    if let threadID {
+                        threadSection
+                        if !memories.isEmpty { memoriesSection }
+                        Section("Actions") { ThreadActionButtons(threadID: threadID) }
+                    }
+                    configuration
+                }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
             } else {
                 ContentUnavailableView("No Agent", systemImage: "cpu",
                                        description: Text("There are no agents to chat with."))
             }
-            if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
-            }
-            if let threadID {
-                threadSection
-                if !memories.isEmpty { memoriesSection }
-                Section("Actions") { ThreadActionButtons(threadID: threadID) }
-            }
-            configuration
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
+        .errorAlert("Couldn’t Switch Agent", error: $switchError) {
+            if let switchTarget { Task { await switchAgent(to: switchTarget) } }
+        }
         .task(id: agentID) { await loadAgent() }
         .task(id: StatsKey(thread: threadID, streaming: chat.streaming)) { await loadThread() }
     }
@@ -196,7 +203,8 @@ struct AgentTab: View {
             memories = (try? await app.api.threadMemories(threadID)) ?? []
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            switchTarget = id
+            switchError = error.localizedDescription
         }
     }
 }

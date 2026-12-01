@@ -257,7 +257,25 @@ struct LoginView: View {
     private var canSubmit: Bool { !busy && !email.isEmpty && !password.isEmpty }
 
     var body: some View {
-        @Bindable var store = store
+        GeometryReader { geometry in
+            ScrollView {
+                form
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .background {
+            RadialGradient(colors: [StudioLogo.brandGreen.opacity(0.18), .clear],
+                           center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 420)
+                .ignoresSafeArea()
+        }
+        .animation(.snappy, value: store.error)
+        #if os(macOS)
+        .onAppear { focus = .email }
+        #endif
+    }
+
+    private var form: some View {
         VStack(spacing: 0) {
             Spacer()
             VStack(spacing: 28) {
@@ -367,16 +385,6 @@ struct LoginView: View {
             }
             .padding(.bottom, 20)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            RadialGradient(colors: [StudioLogo.brandGreen.opacity(0.18), .clear],
-                           center: .init(x: 0.5, y: 0.3), startRadius: 0, endRadius: 420)
-                .ignoresSafeArea()
-        }
-        .animation(.snappy, value: store.error)
-        #if os(macOS)
-        .onAppear { focus = .email }
-        #endif
     }
 
     private func submit() {
@@ -395,7 +403,9 @@ struct MainView: View {
     #endif
 
     var body: some View {
+        @Bindable var store = store
         split
+            .errorAlert("Something Went Wrong", error: $store.error)
             .threadActionDialogs(store.threadActions, threadID: store.actionThreadID)
             .onChange(of: store.route) { _, route in
                 switch route {

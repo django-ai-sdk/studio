@@ -2,8 +2,20 @@ import SwiftUI
 
 struct OversightCheckDetail: View {
     let item: OversightCheck
+    var fitsContainer = false
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if fitsContainer {
+            content
+        } else {
+            content
+                .frame(width: 340)
+                .frame(maxHeight: 520)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 switch item {
@@ -14,9 +26,6 @@ struct OversightCheckDetail: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: 340)
-        .frame(maxHeight: 520)
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -130,7 +139,7 @@ private struct RuleDetail: View {
             Label {
                 Text(mode.label)
             } icon: {
-                Image(systemName: "circle.fill").font(.system(size: 7)).foregroundStyle(mode.color)
+                Image(systemName: "circle.fill").font(.caption2).imageScale(.small).foregroundStyle(mode.color)
             }
             .font(.callout)
         }

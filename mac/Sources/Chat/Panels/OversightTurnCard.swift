@@ -58,14 +58,7 @@ struct OversightTurnCard: View {
                     if let detail {
                         OversightTurnBody(turn: detail)
                     } else if let detailError {
-                        HStack {
-                            Label("Couldn’t load the checks.", systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.secondary)
-                                .help(detailError)
-                            Spacer()
-                            Button("Try Again", action: retryDetail).controlSize(.small)
-                        }
-                        .font(.callout)
+                        ErrorCallout(message: "Couldn’t load the checks. \(detailError)", retry: retryDetail)
                     } else {
                         ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding(.vertical, 8)
                     }

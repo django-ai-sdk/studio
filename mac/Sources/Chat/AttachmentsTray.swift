@@ -460,7 +460,7 @@ struct AttachmentChip: View {
                 .aspectRatio(contentMode: .fit)
             #else
             Image(systemName: Self.symbol(for: item.mimeType))
-                .font(.system(size: 17))
+                .font(.body)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(.background.secondary)
@@ -505,7 +505,7 @@ private struct RemoveBadgeStyle: ButtonStyle {
         configuration.label
             .symbolRenderingMode(.palette)
             .foregroundStyle(.white, .secondary)
-            .font(.system(size: glyph))
+            .font(.title3)
             .opacity(configuration.isPressed ? 0.6 : 1)
             .frame(width: box, height: box)
             .contentShape(Rectangle())

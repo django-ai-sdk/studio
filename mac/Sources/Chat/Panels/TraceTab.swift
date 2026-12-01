@@ -39,11 +39,7 @@ struct TraceTabContent: View {
     var body: some View {
         Group {
             if threadID == nil {
-                ContentUnavailableView {
-                    Label("No Trace Yet", systemImage: "point.3.connected.trianglepath.dotted")
-                } description: {
-                    Text("Send a message. Each turn's LLM calls, tool calls and timings show up here.")
-                }
+                PanelNoThread(tab: .trace)
             } else if !model.loaded {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let error = model.error, model.spans.isEmpty {
@@ -130,6 +126,7 @@ private struct TraceSummary: View {
                 if model.loading { ProgressView().controlSize(.mini) }
                 Button { Task { await reload() } } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
+                    .chatPartHitTarget()
                     .help("Refresh Trace")
                     .accessibilityLabel("Refresh trace")
                     .disabled(model.loading)
@@ -146,6 +143,7 @@ private struct TraceSummary: View {
                 #endif
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .chatPartHitTarget()
                 .help("Trace Options")
                 .accessibilityLabel("Trace options")
             }

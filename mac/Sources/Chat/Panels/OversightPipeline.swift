@@ -18,7 +18,8 @@ struct OversightPipelineView: View {
     private func agentMarker(blocked: Bool) -> some View {
         TimelineRow(isLast: false) {
             Image(systemName: "cpu")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.caption2.weight(.semibold))
+                .imageScale(.small)
                 .foregroundStyle(blocked ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.background))
                 .frame(width: 18, height: 18)
                 .background(blocked ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.primary.opacity(0.85)),
@@ -100,7 +101,8 @@ struct OversightStageRow: View {
                 Image(systemName: "circle.dashed").foregroundStyle(.tertiary)
             }
         }
-        .font(.system(size: 17))
+        .font(.body)
+        .imageScale(.medium)
         .frame(width: 18, height: 18)
         .background(Circle().fill(.background))
     }
@@ -190,8 +192,42 @@ struct OversightCheckRow: View {
         .help("Show details")
         .accessibilityLabel("\(item.title), \(tone.label). \(item.meta)")
         .accessibilityHint("Shows details")
-        .popover(isPresented: $showsDetail, arrowEdge: .leading) {
+        .modifier(CheckDetailPresentation(isPresented: $showsDetail, item: item))
+    }
+}
+
+private struct CheckDetailPresentation: ViewModifier {
+    @Binding var isPresented: Bool
+    let item: OversightCheck
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content
+            .popover(isPresented: Binding { isPresented && sizeClass != .compact } set: { isPresented = $0 },
+                     arrowEdge: .leading) {
+                OversightCheckDetail(item: item)
+            }
+            .sheet(isPresented: Binding { isPresented && sizeClass == .compact } set: { isPresented = $0 }) {
+                NavigationStack {
+                    OversightCheckDetail(item: item, fitsContainer: true)
+                        .navigationTitle("Check Details")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { isPresented = false }
+                            }
+                        }
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
+        #else
+        content.popover(isPresented: $isPresented, arrowEdge: .leading) {
             OversightCheckDetail(item: item)
         }
+        #endif
     }
 }

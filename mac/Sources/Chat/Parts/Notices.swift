@@ -35,6 +35,7 @@ struct ErrorCallout: View {
     let message: String
     var reference: String?
     var retryable = false
+    var retry: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -42,20 +43,33 @@ struct ErrorCallout: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(message).foregroundStyle(.primary)
                 if retryable || reference != nil {
-                    Text([retryable ? "You can try again." : nil, reference.map { "Reference: \($0)" }]
+                    Text([retryable && retry == nil ? "You can try again." : nil, reference.map { "Reference: \($0)" }]
                         .compactMap { $0 }.joined(separator: " "))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
+            if let retry {
+                Button("Try Again", action: retry).controlSize(.small)
+            }
         }
         .font(.callout)
         .textSelection(.enabled)
         .padding(.horizontal, 12).padding(.vertical, 10)
         .background(.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.red.opacity(0.25)))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Error: \(message)")
+    }
+}
+
+extension View {
+    func errorAlert(_ title: String, error: Binding<String?>, retry: (() -> Void)? = nil) -> some View {
+        alert(title, isPresented: Binding { error.wrappedValue != nil } set: { if !$0 { error.wrappedValue = nil } },
+              presenting: error.wrappedValue) { _ in
+            if let retry { Button("Try Again", action: retry) }
+            Button("OK", role: .cancel) {}
+        } message: { Text($0) }
     }
 }
 

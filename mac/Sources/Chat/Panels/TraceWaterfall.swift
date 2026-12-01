@@ -87,7 +87,7 @@ struct TraceTurnCard: View {
             turn.cost.map { ("dollarsign.circle", TraceFormat.cost($0), nil) },
             ("point.3.connected.trianglepath.dotted", "\(turn.spanCount) spans", nil),
         ].compactMap { $0 }
-        return TraceFlow(spacing: 10, lineSpacing: 2) {
+        return FlowLayout(spacing: 8) {
             ForEach(items, id: \.1) { icon, text, help in
                 Label(text, systemImage: icon)
                     .labelStyle(TraceCompactLabelStyle())
@@ -158,6 +158,8 @@ struct TraceSpanRow: View {
     let toggle: () -> Void
     let select: () -> Void
     @State private var hovering = false
+    @ScaledMetric(relativeTo: .callout) private var wideColumn: CGFloat = 64
+    @ScaledMetric(relativeTo: .callout) private var compactColumn: CGFloat = 50
 
     private var color: Color { node.error != nil ? .red : node.kind.color }
 
@@ -172,9 +174,14 @@ struct TraceSpanRow: View {
                         .font(.caption2.weight(.semibold))
                         .rotationEffect(.degrees(isCollapsed ? 0 : 90))
                         .frame(width: 12, height: 16)
+                        #if os(iOS)
+                        .contentShape(Rectangle().inset(by: -16))
+                        #else
                         .contentShape(Rectangle())
+                        #endif
                 }
                 .buttonStyle(.plain)
+                .zIndex(1)
                 .foregroundStyle(.tertiary)
                 .accessibilityLabel(isCollapsed ? "Expand \(node.title)" : "Collapse \(node.title)")
             }
@@ -193,11 +200,11 @@ struct TraceSpanRow: View {
                     if layout.wide {
                         Text(node.span.total_tokens.map { "\(TraceFormat.tokens($0)) tok" } ?? "")
                             .foregroundStyle(.secondary)
-                            .frame(width: 64, alignment: .trailing)
+                            .frame(width: wideColumn, alignment: .trailing)
                     }
                     Text(node.isRunning ? "running" : TraceFormat.duration(node.durationMs))
                         .foregroundStyle(.secondary)
-                        .frame(width: layout.wide ? 64 : 50, alignment: .trailing)
+                        .frame(width: layout.wide ? wideColumn : compactColumn, alignment: .trailing)
                     TraceBar(node: node, color: color)
                         .frame(width: layout.track, height: layout.wide ? 8 : 6)
                 }
@@ -275,35 +282,6 @@ struct TraceCompactLabelStyle: LabelStyle {
         HStack(spacing: 3) {
             configuration.icon.imageScale(.small)
             configuration.title
-        }
-    }
-}
-
-struct TraceFlow: Layout {
-    var spacing: CGFloat = 8
-    var lineSpacing: CGFloat = 4
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > 0 && x + size.width > maxWidth { y += line + lineSpacing; x = 0; line = 0 }
-            x += size.width + spacing
-            line = max(line, size.height)
-            widest = max(widest, x - spacing)
-        }
-        return CGSize(width: min(widest, maxWidth), height: y + line)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + size.width > bounds.maxX { y += line + lineSpacing; x = bounds.minX; line = 0 }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + spacing
-            line = max(line, size.height)
         }
     }
 }

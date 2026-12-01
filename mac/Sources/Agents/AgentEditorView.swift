@@ -53,19 +53,15 @@ struct AgentEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error {
-                    Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
-                }
                 Section {
                     TextField("Name", text: $name, prompt: Text("Support agent"))
                     HStack {
                         TextField("Model", text: $modelName, prompt: Text(isEdit ? "Keep current" : "gpt-4o"))
                         if !modelSuggestions.isEmpty {
-                            Menu {
+                            Menu("Suggested Models", systemImage: "chevron.up.chevron.down") {
                                 ForEach(modelSuggestions, id: \.self) { m in Button(m) { modelName = m } }
-                            } label: {
-                                Image(systemName: "chevron.up.chevron.down")
                             }
+                            .labelStyle(.iconOnly)
                             #if os(macOS)
                             .menuStyle(.borderlessButton)
                             #endif
@@ -176,6 +172,7 @@ struct AgentEditorView: View {
                 }
             }
             .disabled(saving)
+            .errorAlert("Couldn’t Save Agent", error: $error) { Task { await save() } }
         }
         .interactiveDismissDisabled(isDirty)
         #if os(macOS)

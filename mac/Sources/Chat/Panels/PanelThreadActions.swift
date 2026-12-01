@@ -6,6 +6,7 @@ final class ThreadActions {
     var title = ""
     var confirmingDelete = false
     var reindexing = false
+    var reindexed: String?
     var notice: String?
 
     func beginRename(_ app: AppStore, threadID: String) {
@@ -27,12 +28,17 @@ final class ThreadActions {
     func reindex(_ app: AppStore, agent: String?, threadID: String, force: Bool) async {
         guard let agent, !reindexing else { return }
         reindexing = true
-        defer { reindexing = false }
         let memory = try? await app.api.threadMemories(threadID).first?.id
         do {
             try await app.api.reindexAgent(agent, memory: memory, force: force)
-            notice = force ? "The knowledge index was rebuilt." : "The knowledge index was refreshed."
+            reindexing = false
+            let message = force ? "Index Rebuilt" : "Index Refreshed"
+            reindexed = message
+            AccessibilityNotification.Announcement(message).post()
+            try? await Task.sleep(for: .seconds(3))
+            if reindexed == message { reindexed = nil }
         } catch {
+            reindexing = false
             notice = "Reindexing failed: \(error.localizedDescription)"
         }
     }
@@ -95,7 +101,8 @@ struct ThreadActionsMenu: View {
             Divider()
             Button("Delete Thread…", systemImage: "trash", role: .destructive) { actions.confirmingDelete = true }
         } label: {
-            Label("Thread Actions", systemImage: "ellipsis")
+            Label("Thread Actions", systemImage: actions.reindexed == nil ? "ellipsis" : "checkmark")
+                .contentTransition(.symbolEffect(.replace))
         }
         .menuIndicator(.hidden)
         .help("Thread actions")
@@ -122,6 +129,8 @@ struct ThreadActionButtons: View {
             } label: {
                 if actions.reindexing {
                     Label { Text("Reindexing…") } icon: { ProgressView().controlSize(.small) }
+                } else if let reindexed = actions.reindexed {
+                    Label(reindexed, systemImage: "checkmark.circle.fill")
                 } else {
                     Label("Reindex Knowledge", systemImage: "arrow.clockwise")
                 }
@@ -133,7 +142,6 @@ struct ThreadActionButtons: View {
             Button("Rename…", systemImage: "pencil") { actions.beginRename(app, threadID: threadID) }
             Spacer(minLength: 0)
             Button("Delete…", systemImage: "trash", role: .destructive) { actions.confirmingDelete = true }
-                .foregroundStyle(.red)
         }
         .labelStyle(.titleAndIcon)
         .threadActionDialogs(actions, threadID: threadID)

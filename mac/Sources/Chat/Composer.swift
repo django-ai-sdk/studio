@@ -18,6 +18,8 @@ struct Composer: View {
     @State private var photos: [PhotosPickerItem] = []
     #endif
 
+    private static let badgeInset: CGFloat = Platform.isMac ? 6 : 18
+
     private var uploadsEnabled: Bool { chat.agent?.file_upload == true }
     private var agentName: String { chat.agent?.name ?? "Agent" }
     private var hasText: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -36,10 +38,11 @@ struct Composer: View {
                                            onRetry: { attachments.retry(item.id, chat: chat) })
                         }
                     }
-                    .padding(.top, 6)
-                    .padding(.trailing, 6)
+                    .padding(.top, Self.badgeInset)
+                    .padding(.trailing, Self.badgeInset)
                 }
                 .scrollIndicators(.never)
+                .padding(.top, 6 - Self.badgeInset)
             }
             if let notice = attachments.notice {
                 Label(notice, systemImage: "exclamationmark.circle")
@@ -96,7 +99,7 @@ struct Composer: View {
         Button("Attach Files", systemImage: "paperclip") { importing = true }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
-            .font(.system(size: 15))
+            .font(.title3)
             .help("Attach files")
         #else
         Menu {
@@ -155,11 +158,13 @@ struct Composer: View {
         if chat.streaming {
             Button("Stop", systemImage: "stop.fill") { chat.stop() }
                 .prominentCircleButton()
-                .keyboardShortcut(".", modifiers: .command)
                 .help("Stop generating (⌘.)")
         } else {
             Button("Send", systemImage: "arrow.up", action: submit)
                 .prominentCircleButton()
+                #if os(iOS)
+                .keyboardShortcut(.return, modifiers: .command)
+                #endif
                 .disabled(!canSend)
                 .help(attachments.busy ? "Waiting for attachments to finish" : Platform.isMac ? "Send (Return)" : "Send (⌘Return)")
         }
@@ -247,14 +252,6 @@ struct ComposerTextView: View {
                 if abs(height - new) > 0.5 { height = new }
             }
             .frame(maxHeight: .infinity, alignment: .top)
-            .background {
-                Button("Send", action: onSubmit)
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .opacity(0)
-                    .frame(width: 0, height: 0)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
             .onChange(of: focusKey) {
                 if UIDevice.current.userInterfaceIdiom == .pad { focused = true }
             }

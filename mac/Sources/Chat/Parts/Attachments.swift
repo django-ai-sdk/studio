@@ -134,14 +134,7 @@ private struct ImagePreview: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text(file.filename).font(.headline).lineLimit(1)
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-            }
-            .padding(12)
-            Divider()
+        NavigationStack {
             Group {
                 if url?.scheme == "data" {
                     DecodedImage(source: url?.absoluteString) { image in
@@ -154,8 +147,30 @@ private struct ImagePreview: View {
                 }
             }
             .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationTitle(file.filename)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                }
+                ToolbarItem(placement: .primaryAction) { shareLink }
+            }
         }
         .macSheetFrame(minWidth: 480, idealWidth: 760, minHeight: 360, idealHeight: 600)
+    }
+
+    @ViewBuilder private var shareLink: some View {
+        if let url, url.scheme == "data" {
+            if let decoded = InlineImageCache.image(for: url.absoluteString) {
+                let image = Image(platformImage: decoded)
+                ShareLink(item: image, preview: SharePreview(file.filename, image: image))
+            }
+        } else if let url {
+            ShareLink(item: url)
+        }
     }
 }
 

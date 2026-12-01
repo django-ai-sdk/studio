@@ -8,6 +8,7 @@ struct AgentsView: View {
     @State private var creating = false
     @State private var deleting: Agent?
     @State private var editing: RuntimeAgent?
+    @State private var deleteError: String?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var compact: Bool { sizeClass == .compact }
@@ -59,6 +60,7 @@ struct AgentsView: View {
         } message: { _ in
             Text("Existing chats keep their history, but nobody can start new chats with this agent.")
         }
+        .errorAlert("Couldn’t Delete Agent", error: $deleteError)
     }
 
     @ViewBuilder private var content: some View {
@@ -90,7 +92,7 @@ struct AgentsView: View {
     private var grid: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                if let banner = bannerError { RetryBanner(message: banner) { Task { await refresh() } } }
+                if let banner = bannerError { ErrorCallout(message: banner) { Task { await refresh() } } }
                 ForEach(sections, id: \.title) { section in
                     VStack(alignment: .leading, spacing: 12) {
                         if !section.title.isEmpty {
@@ -118,7 +120,7 @@ struct AgentsView: View {
     private var list: some View {
         List {
             if let banner = bannerError {
-                RetryBanner(message: banner) { Task { await refresh() } }
+                ErrorCallout(message: banner) { Task { await refresh() } }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
             }
@@ -205,7 +207,7 @@ struct AgentsView: View {
             try await app.loadLists()
             await model.reload(app.api)
         } catch {
-            model.error = error.localizedDescription
+            deleteError = error.localizedDescription
         }
     }
 }
@@ -319,9 +321,15 @@ private struct AgentCardChrome: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .background {
                 shape.fill(.background.secondary)
-                    .overlay(shape.fill(.primary.opacity(configuration.isPressed ? 0.08 : hovering ? 0.04 : 0)))
+                    .overlay {
+                        if configuration.isPressed {
+                            shape.fill(.fill.tertiary)
+                        } else if hovering {
+                            shape.fill(.fill.quaternary)
+                        }
+                    }
             }
-            .overlay(shape.strokeBorder(.primary.opacity(hovering ? 0.14 : 0.07), lineWidth: 1))
+            .overlay(shape.strokeBorder(.separator, lineWidth: 1))
             .contentShape(shape)
             #if os(iOS)
             .contentShape(.hoverEffect, shape)
@@ -331,21 +339,5 @@ private struct AgentCardChrome: View {
             .onHover { hovering = $0 }
             .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: hovering)
             .animation(reduceMotion ? nil : .snappy(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
-struct RetryBanner: View {
-    let message: String
-    var retry: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-            Text(message).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-            Spacer(minLength: 8)
-            Button("Try Again", action: retry).controlSize(.small)
-        }
-        .padding(12)
-        .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
