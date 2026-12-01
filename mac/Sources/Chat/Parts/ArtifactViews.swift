@@ -5,6 +5,7 @@ import SwiftUI
 
 struct ArtifactView: View {
     let part: JSON
+    var answerable = false
     @State private var presented = false
 
     private var name: String { Part.toolName(part) }
@@ -17,8 +18,7 @@ struct ArtifactView: View {
 
     var body: some View {
         if let error = Part.toolError(part) {
-            Label("\(kind.label) failed: \(error)", systemImage: "exclamationmark.triangle.fill")
-                .font(.callout).foregroundStyle(.red)
+            ErrorCallout(message: "\(kind.label) failed: \(error)")
         } else if part["state"]?.string == "input-streaming" || (Part.isRunning(part) && args.object?.isEmpty != false) {
             ArtifactPlaceholder(kind: kind)
         } else {
@@ -52,7 +52,7 @@ struct ArtifactView: View {
 
             if kind.hasBody {
                 Divider()
-                ArtifactBody(name: name, part: part, args: args, compact: true)
+                ArtifactBody(name: name, part: part, args: args, compact: true, answerable: answerable)
                     .padding(12)
             }
         }
@@ -60,7 +60,7 @@ struct ArtifactView: View {
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.separator))
         .sheet(isPresented: $presented) {
             ArtifactSheet(title: title, kind: kind) {
-                ArtifactBody(name: name, part: part, args: args, compact: false)
+                ArtifactBody(name: name, part: part, args: args, compact: false, answerable: answerable)
             }
         }
     }
@@ -137,10 +137,11 @@ private struct ArtifactBody: View {
     let part: JSON
     let args: JSON
     let compact: Bool
+    let answerable: Bool
     @Environment(ChatStore.self) private var chat: ChatStore?
 
     private func submit(_ text: String) { chat?.send(text) }
-    private var canSubmit: Bool { chat != nil && chat?.streaming == false }
+    private var canSubmit: Bool { answerable && chat != nil && chat?.streaming == false }
 
     var body: some View {
         switch name {
@@ -152,7 +153,7 @@ private struct ArtifactBody: View {
         case "artifact_data_table_artifact": DataTableBody(args: args, compact: compact)
         case "artifact_terminal_artifact": TerminalBody(args: args)
         case "artifact_stack_trace_artifact":
-            MonoBlock(text: args["trace"]?.string ?? "", tint: .red, compact: compact)
+            MonoBlock(label: "stack trace", text: args["trace"]?.string ?? "", tint: .red, compact: compact)
         case "artifact_image_artifact": ImageBody(args: args)
         case "artifact_file_artifact":
             let files = (Part.artifactOutput(part)?["files"]?.array ?? args["files"]?.array ?? [])
@@ -306,8 +307,8 @@ private struct TerminalBody: View {
             if let cmd = args["command"]?.string {
                 Text("$ \(cmd)").font(.callout.monospaced().weight(.medium)).textSelection(.enabled)
             }
-            if let out = args["stdout"]?.string, !out.isEmpty { MonoBlock(text: out, tint: nil, compact: true) }
-            if let err = args["stderr"]?.string, !err.isEmpty { MonoBlock(text: err, tint: .red, compact: true) }
+            if let out = args["stdout"]?.string, !out.isEmpty { MonoBlock(label: "stdout", text: out, tint: nil, compact: true) }
+            if let err = args["stderr"]?.string, !err.isEmpty { MonoBlock(label: "stderr", text: err, tint: .red, compact: true) }
             if let code = args["exitCode"]?.number {
                 Label("Exit code \(Int(code))", systemImage: code == 0 ? "checkmark.circle" : "xmark.circle")
                     .font(.caption).foregroundStyle(code == 0 ? Color.secondary : Color.red)
@@ -317,22 +318,24 @@ private struct TerminalBody: View {
 }
 
 private struct MonoBlock: View {
+    let label: String
     let text: String
     let tint: Color?
     let compact: Bool
     var body: some View {
-        ScrollView([.horizontal, .vertical]) {
-            Text(text)
-                .font(.caption.monospaced())
-                .foregroundStyle(tint ?? .primary)
-                .textSelection(.enabled)
-                .fixedSize()
-                .padding(10)
+        CodeBlockFrame(language: label, copy: { Pasteboard.copy(text) }) {
+            ScrollView([.horizontal, .vertical]) {
+                Text(text)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(tint ?? .primary)
+                    .textSelection(.enabled)
+                    .fixedSize()
+                    .padding(10)
+            }
+            .defaultScrollAnchor(.topLeading)
+            .frame(maxHeight: compact ? 220 : .infinity)
+            .fixedSize(horizontal: false, vertical: compact)
         }
-        .defaultScrollAnchor(.topLeading)
-        .frame(maxHeight: compact ? 220 : .infinity)
-        .fixedSize(horizontal: false, vertical: compact)
-        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 
@@ -468,6 +471,7 @@ private struct ApprovalBody: View {
     var body: some View {
         let confirm = args["confirmLabel"]?.string ?? (args["message"] != nil ? "Confirm" : "Approve")
         let cancel = args["cancelLabel"]?.string ?? (args["message"] != nil ? "Cancel" : "Deny")
+        let destructive = args["variant"]?.string == "destructive"
         VStack(alignment: .leading, spacing: 10) {
             if let m = args["message"]?.string { Text(m) }
             if let d = args["description"]?.string ?? args["detail"]?.string { Text(d).font(.callout).foregroundStyle(.secondary) }
@@ -476,10 +480,11 @@ private struct ApprovalBody: View {
             }
             HStack {
                 Spacer()
-                Button(cancel) { submit(cancel) }.disabled(!enabled)
-                Button(confirm, role: args["variant"]?.string == "destructive" ? .destructive : nil) { submit(confirm) }
+                Button(cancel) { submit(cancel) }
+                    .disabled(!enabled)
+                Button(confirm, role: destructive ? .destructive : nil) { submit(confirm) }
                     .buttonStyle(.borderedProminent)
-                    .tint(args["variant"]?.string == "destructive" ? .red : nil)
+                    .tint(destructive ? .red : nil)
                     .disabled(!enabled)
             }
         }

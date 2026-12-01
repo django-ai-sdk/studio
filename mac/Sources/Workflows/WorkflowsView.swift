@@ -8,7 +8,7 @@ struct WorkflowsView: View {
         content
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let error = model.error, !model.workflows.isEmpty {
-                    RetryBanner(message: error) { Task { await model.refresh() } }
+                    ErrorCallout(message: error) { Task { await model.refresh() } }
                         .padding([.horizontal, .top])
                 }
             }
@@ -202,7 +202,7 @@ struct WorkflowDetailView: View {
                 if fields.isEmpty {
                     Text("This workflow takes no inputs.").foregroundStyle(.secondary)
                 } else {
-                    InputFormRows(fields: fields, draft: $draft, problems: problems, onSubmit: run)
+                    InputFormRows(fields: fields, draft: $draft, problems: problems)
                 }
             } header: {
                 Text("Inputs")
@@ -235,6 +235,11 @@ struct WorkflowDetailView: View {
             }
         }
         .formStyle(.grouped)
+        .errorAlert(model.actionTitle, error: Binding {
+            model.selectedRunID == nil ? model.actionError : nil
+        } set: { model.actionError = $0 }) {
+            model.retryLastAction()
+        }
         .onAppear { draft = InputDraft(fields) }
         .task {
             if model.selectedID != workflow.id { model.selectedID = workflow.id }

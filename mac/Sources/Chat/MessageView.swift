@@ -9,7 +9,7 @@ struct MessageView: View {
         if message.role == "user" {
             UserMessage(message: message)
         } else {
-            AssistantMessage(message: message, streaming: streaming, showSuggestions: isLast && !streaming)
+            AssistantMessage(message: message, streaming: streaming, isLast: isLast, showSuggestions: isLast && !streaming)
         }
     }
 }
@@ -45,12 +45,14 @@ private struct UserMessage: View {
 private struct AssistantMessage: View {
     let message: ChatMessage
     let streaming: Bool
+    let isLast: Bool
     let showSuggestions: Bool
     @Environment(ChatStore.self) private var chat: ChatStore?
     @Environment(ThreadPanelState.self) private var panel: ThreadPanelState?
     @Environment(\.openURL) private var inheritedOpenURL
     @State private var hovering = false
     @State private var copied = false
+    @FocusState private var copyFocused: Bool
     @State private var citationFocus: CitationFocus?
 
     private struct Derived {
@@ -150,7 +152,7 @@ private struct AssistantMessage: View {
                 ChainOfThoughtView(messageID: message.id, steps: d.steps, streaming: streaming)
             }
             ForEach(d.artifacts, id: \.id) { artifact in
-                ArtifactView(part: artifact.part)
+                ArtifactView(part: artifact.part, answerable: isLast)
             }
             if !d.answer.isEmpty {
                 MarkdownText(markdown: d.answer)
@@ -201,12 +203,15 @@ private struct AssistantMessage: View {
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: Platform.isMac ? 24 : 32, height: Platform.isMac ? 22 : 32)
                     .contentShape(Rectangle())
+                    .chatPartHitTarget()
+                    .padding(Platform.isMac ? 0 : -6)
             }
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .help("Copy")
             .accessibilityLabel(copied ? "Copied" : "Copy message")
-            .opacity(hovering || copied || !Platform.isMac ? 1 : 0)
+            .focused($copyFocused)
+            .opacity(hovering || copied || copyFocused || !Platform.isMac ? 1 : 0)
             .disabled(d.plainAnswer.isEmpty)
 
             if let citations = d.citations, !citations.citedSources.isEmpty {

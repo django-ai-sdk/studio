@@ -1,5 +1,5 @@
 <div align="center">
-  <img src=".github/banner.svg" alt="Studio" width="100%">
+  <picture><source media="(prefers-color-scheme: dark)" srcset=".github/banner-dark.svg"><img src=".github/banner.svg" alt="Studio" width="100%"></picture>
   <br />
   <a href="https://github.com/django-ai-sdk/django-ai-sdk">SDK</a> ·
   <a href="https://pypi.org/project/django-ai-sdk/">PyPI</a> ·
@@ -22,6 +22,17 @@ just mac::run       # the Mac app, in a second terminal
 ```
 
 `just` lists every recipe.
+
+## Impressions
+
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/chat-dark.png"><img src=".github/screenshots/chat.png" alt="A chat in Studio for Mac, with a tool call, citations and a table" width="100%"></picture>
+
+<table>
+  <tr>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/agents-dark.png"><img src=".github/screenshots/agents.png" alt="The agents overview in Studio for Mac"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/run-dark.png"><img src=".github/screenshots/run.png" alt="A workflow run in Studio for Mac, waiting for approval"></picture></td>
+  </tr>
+</table>
 
 ## Is it any good?
 

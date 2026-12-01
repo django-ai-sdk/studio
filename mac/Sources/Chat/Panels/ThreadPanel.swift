@@ -84,7 +84,6 @@ struct ThreadPanelToggles: View {
                     Label(tab.title, systemImage: tab.systemImage)
                 }
                 .help("\(tab.title) (⌥⌘\(String(tab.shortcut.character)))")
-                .keyboardShortcut(tab.shortcut, modifiers: [.command, .option])
             }
         } label: {
             Label("Thread Panel", systemImage: "sidebar.right")
@@ -244,15 +243,6 @@ struct ThreadPanelView: View {
         #endif
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Thread details: \(tab.title)")
-        .background {
-            if panel.full {
-                Button("Exit Full Width") { panel.full = false }
-                    .keyboardShortcut(.cancelAction)
-                    .opacity(0)
-                    .frame(width: 0, height: 0)
-                    .accessibilityHidden(true)
-            }
-        }
     }
 
     @ViewBuilder private var header: some View {
@@ -310,6 +300,7 @@ struct ThreadPanelView: View {
                                              : "arrow.up.left.and.arrow.down.right")
                     .frame(width: Self.buttonSize, height: Self.buttonSize)
             }
+            .keyboardShortcut(panel.full ? .cancelAction : nil)
             .help(panel.full ? "Exit Full Width (Esc)" : "Full Width")
             .accessibilityLabel(panel.full ? "Exit full width" : "Full width")
             Button {

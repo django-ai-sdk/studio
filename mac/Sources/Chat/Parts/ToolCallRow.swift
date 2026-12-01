@@ -140,25 +140,17 @@ struct JSONBlock: View {
     let json: JSON
 
     var body: some View {
-        ScrollView([.horizontal, .vertical]) {
-            Text(json.pretty)
-                .font(.caption.monospaced())
-                .textSelection(.enabled)
-                .fixedSize()
-                .padding(10)
-        }
-        .defaultScrollAnchor(.topLeading)
-        .frame(maxHeight: 240)
-        .fixedSize(horizontal: false, vertical: true)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            Button { Pasteboard.copy(json.pretty) } label: { Image(systemName: "doc.on.doc") }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
-                .chatPartHitTarget()
-                .padding(6)
-                .help("Copy JSON")
-                .accessibilityLabel("Copy JSON")
+        CodeBlockFrame(language: "json", copy: { Pasteboard.copy(json.pretty) }) {
+            ScrollView([.horizontal, .vertical]) {
+                Text(json.pretty)
+                    .font(.caption.monospaced())
+                    .textSelection(.enabled)
+                    .fixedSize()
+                    .padding(10)
+            }
+            .defaultScrollAnchor(.topLeading)
+            .frame(maxHeight: 240)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

@@ -9,18 +9,28 @@ struct AgentAccessSection: View {
     @State private var loaded = false
     @State private var adding = false
     @State private var error: String?
+    @State private var actionError: String?
+    @State private var removing: Removal?
+
+    private struct Removal: Identifiable {
+        let id: String
+        let title: String
+        let remove: () async throws -> Void
+    }
 
     var body: some View {
         Section {
             if let error {
-                Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                ErrorCallout(message: error) { Task { await load() } }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
             }
             if loaded && users.isEmpty && groups.isEmpty {
                 Text("Nobody has been added: everyone who is signed in can chat with this agent.")
                     .foregroundStyle(.secondary)
             }
             ForEach(users) { user in
-                row(title: user.displayName, detail: user.email, symbol: "person.crop.circle",
+                row(id: "u\(user.user_id)", title: user.displayName, detail: user.email, symbol: "person.crop.circle",
                     canManage: user.can_manage) { manage in
                     try await app.api.updateAgentUser(agentID, user: user.user_id, canManage: manage)
                 } remove: {
@@ -28,7 +38,7 @@ struct AgentAccessSection: View {
                 }
             }
             ForEach(groups) { group in
-                row(title: group.group_name, detail: "Group", symbol: "person.3",
+                row(id: "g\(group.group_id)", title: group.group_name, detail: "Group", symbol: "person.3",
                     canManage: group.can_manage) { manage in
                     try await app.api.addAgentGroup(agentID, group: group.group_id, canManage: manage)
                 } remove: {
@@ -55,9 +65,17 @@ struct AgentAccessSection: View {
                 Task { await load() }
             }
         }
+        .confirmationDialog("Remove \(removing?.title ?? "access")?", isPresented: Binding(
+            get: { removing != nil }, set: { if !$0 { removing = nil } }
+        ), presenting: removing) { removal in
+            Button("Remove Access", role: .destructive) { run(removal.remove) }
+        } message: { _ in
+            Text("They will no longer be able to use or manage this agent unless everyone has access.")
+        }
+        .errorAlert("Couldn’t Change Access", error: $actionError)
     }
 
-    private func row(title: String, detail: String?, symbol: String, canManage: Bool,
+    private func row(id: String, title: String, detail: String?, symbol: String, canManage: Bool,
                      setRole: @escaping (Bool) async throws -> Void,
                      remove: @escaping () async throws -> Void) -> some View {
         HStack {
@@ -74,16 +92,27 @@ struct AgentAccessSection: View {
             }
             .labelsHidden()
             .fixedSize()
-            Button("Remove", systemImage: "minus.circle") { run(remove) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .help("Remove access")
+            Button("Remove", systemImage: "minus.circle", role: .destructive) {
+                removing = Removal(id: id, title: title, remove: remove)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .chatPartHitTarget()
+            .help("Remove access")
+            .accessibilityLabel("Remove access for \(title)")
         }
+        #if os(iOS)
+        .swipeActions {
+            Button("Remove", systemImage: "trash", role: .destructive) {
+                removing = Removal(id: id, title: title, remove: remove)
+            }
+        }
+        #endif
     }
 
     private func run(_ work: @escaping () async throws -> Void) {
         Task {
-            do { try await work(); error = nil } catch { self.error = error.localizedDescription }
+            do { try await work() } catch { actionError = error.localizedDescription }
             await load()
         }
     }
@@ -96,6 +125,7 @@ struct AgentAccessSection: View {
             let (newUsers, newGroups) = try await (u, g)
             guard !Task.isCancelled, id == agentID else { return }
             (users, groups) = (newUsers, newGroups)
+            error = nil
         } catch {
             guard !Task.isCancelled, id == agentID else { return }
             self.error = error.localizedDescription
@@ -130,7 +160,6 @@ private struct AddAccessSheet: View {
                         ForEach(Kind.allCases, id: \.self) { Text($0.rawValue) }
                     }
                     .pickerStyle(.segmented)
-                    TextField("Search", text: $query, prompt: Text(kind == .people ? "Name" : "Group name"))
                     Picker("Role", selection: $canManage) {
                         Text("Can use").tag(false)
                         Text("Can manage").tag(true)
@@ -159,6 +188,7 @@ private struct AddAccessSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .searchable(text: $query, prompt: kind == .people ? "Search People" : "Search Groups")
             .navigationTitle("Add Access")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

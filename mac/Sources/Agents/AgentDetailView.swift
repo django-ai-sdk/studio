@@ -9,6 +9,7 @@ struct AgentDetailView: View {
     @State private var info: AgentInfo?
     @State private var tools: AgentTools?
     @State private var error: String?
+    @State private var deleteError: String?
     @State private var editing = false
     @State private var confirmDelete = false
     #if os(iOS)
@@ -27,7 +28,11 @@ struct AgentDetailView: View {
         Form {
             header
             if let error {
-                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+                Section {
+                    ErrorCallout(message: error) { Task { await load() } }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
+                }
             }
             if let description = info?.description, !description.isEmpty {
                 Section("Description") { Text(description).textSelection(.enabled) }
@@ -93,6 +98,7 @@ struct AgentDetailView: View {
         } message: {
             Text("Existing chats keep their history, but nobody can start new chats with this agent.")
         }
+        .errorAlert("Couldn’t Delete Agent", error: $deleteError)
     }
 
     private var modelName: String { runtime?.model ?? info?.model ?? listed?.model ?? "Default model" }
@@ -217,7 +223,7 @@ struct AgentDetailView: View {
             await model.reload(app.api)
             onDeleted()
         } catch {
-            self.error = error.localizedDescription
+            deleteError = error.localizedDescription
         }
     }
 }

@@ -85,6 +85,7 @@ struct TraceSpanDetail: View {
                     Platform.copy(span.id)
                 } label: { Image(systemName: "doc.on.doc") }
                     .buttonStyle(.borderless)
+                    .chatPartHitTarget()
                     .help("Copy Span ID")
                     .accessibilityLabel("Copy span ID")
             }
@@ -105,30 +106,18 @@ private struct TraceCodeSection: View {
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
-            ScrollView([.horizontal, .vertical]) {
-                Text(text)
-                    .font(.caption.monospaced())
-                    .textSelection(.enabled)
-                    .fixedSize()
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .defaultScrollAnchor(.topLeading)
-            .frame(maxHeight: 260)
-            .fixedSize(horizontal: false, vertical: true)
-            .background(.background, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.separator, lineWidth: 0.5)
-            }
-            .overlay(alignment: .topTrailing) {
-                Button {
-                    Platform.copy(text)
-                } label: { Image(systemName: "doc.on.doc") }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .padding(6)
-                    .help("Copy \(title)")
-                    .accessibilityLabel("Copy \(title.lowercased())")
+            CodeBlockFrame(language: json.string == nil ? "json" : "text", copy: { Platform.copy(text) }) {
+                ScrollView([.horizontal, .vertical]) {
+                    Text(text)
+                        .font(.caption.monospaced())
+                        .textSelection(.enabled)
+                        .fixedSize()
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .defaultScrollAnchor(.topLeading)
+                .frame(maxHeight: 260)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

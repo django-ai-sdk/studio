@@ -97,32 +97,37 @@ struct ChatView: View {
     ]
 
     private var home: some View {
-        VStack(spacing: 24) {
-            Text("What can I help you with today?")
-                .font(.title.weight(.medium))
-                .multilineTextAlignment(.center)
-            errorLabel
-            Composer(attachments: attachments)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 10)], spacing: 10) {
-                ForEach(Self.starters, id: \.self) { starter in
-                    Button { chat.send(starter) } label: {
-                        Text(starter)
-                            .font(.callout)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
-                            .padding(12)
-                            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 24) {
+                    Text("What can I help you with today?")
+                        .font(.title.weight(.medium))
+                        .multilineTextAlignment(.center)
+                    errorLabel
+                    Composer(attachments: attachments)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 10)], spacing: 10) {
+                        ForEach(Self.starters, id: \.self) { starter in
+                            Button { chat.send(starter) } label: {
+                                Text(starter)
+                                    .font(.callout)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
+                                    .padding(12)
+                                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(chat.agentID == nil || chat.streaming)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .disabled(chat.agentID == nil || chat.streaming)
                 }
+                .frame(maxWidth: 720)
+                .padding(.horizontal, sideMargin)
+                .padding(.bottom, compact ? 16 : 48)
+                .frame(maxWidth: .infinity, minHeight: geo.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .frame(maxWidth: 720)
-        .padding(.horizontal, sideMargin)
-        .padding(.bottom, compact ? 16 : 48)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private static let bottomGap: CGFloat = 40
@@ -227,20 +232,7 @@ struct ChatView: View {
 
     @ViewBuilder private var errorLabel: some View {
         if let error = chat.error {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if chat.canRetry {
-                    Button("Retry") { Task { await chat.retry() } }
-                        .buttonStyle(.borderless)
-                }
-            }
-            .font(.callout)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .textSelection(.enabled)
+            ErrorCallout(message: error, retry: chat.canRetry ? { Task { await chat.retry() } } : nil)
         }
     }
 }
@@ -251,10 +243,12 @@ private struct ScrollToBottomButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "arrow.down")
-                .font(.system(size: 13, weight: .semibold))
+                .font((Platform.isMac ? Font.body : .footnote).weight(.semibold))
                 .foregroundStyle(.primary.opacity(0.75))
                 .frame(width: 32, height: 32)
                 .contentShape(Circle())
+                .chatPartHitTarget()
+                .padding(Platform.isMac ? 0 : -6)
         }
         .buttonStyle(.plain)
         .modifier(CircleChrome())

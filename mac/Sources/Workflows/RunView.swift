@@ -95,10 +95,11 @@ struct RunView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
+                if let update = model.updateError {
+                    ErrorCallout(message: "Couldn’t update this run. \(update)") { model.followAgain() }
+                }
                 if !run.error.isEmpty {
-                    Label(run.error, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
+                    ErrorCallout(message: run.error)
                 }
                 ForEach(run.waitingSteps) { approval($0) }
                 VStack(alignment: .leading, spacing: 8) {
@@ -124,6 +125,9 @@ struct RunView: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .errorAlert(model.actionTitle, error: Binding { model.actionError } set: { model.actionError = $0 }) {
+            model.retryLastAction()
         }
         .confirmationDialog("Reject “\(rejecting?.step_name ?? "")”?",
                             isPresented: Binding { rejecting != nil } set: { if !$0 { rejecting = nil } },

@@ -114,10 +114,20 @@ struct SourcesTab: View {
         if !loaded && error == nil {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if focus == nil && sources.isEmpty && tools.isEmpty && rag.isEmpty && searched.isEmpty {
-            ContentUnavailableView {
-                Label("Nothing Used Yet", systemImage: "books.vertical")
-            } description: {
-                Text(error ?? "Sources the agent cites and tools it calls show up here.")
+            if let error {
+                ContentUnavailableView {
+                    Label("Couldn’t Load Sources", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Try Again") { Task { await load() } }
+                }
+            } else {
+                ContentUnavailableView {
+                    Label("Nothing Used Yet", systemImage: "books.vertical")
+                } description: {
+                    Text("Sources the agent cites and tools it calls show up here.")
+                }
             }
         } else {
             ScrollViewReader { proxy in
@@ -327,6 +337,7 @@ private struct PassageText: View {
     let content: String
     let passages: [String]
     var window: Int?
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Text(attributed)
@@ -352,8 +363,8 @@ private struct PassageText: View {
         for passage in passages where !passage.isEmpty {
             var searchStart = text.startIndex
             while let range = text[searchStart...].range(of: passage) {
-                text[range].backgroundColor = Color.yellow.opacity(0.35)
-                text[range].foregroundColor = Color.primary
+                text[range].backgroundColor = Color.yellow.opacity(colorScheme == .dark ? 0.25 : 0.35)
+                text[range].foregroundColor = colorScheme == .dark ? Color.yellow : Color.primary
                 searchStart = range.upperBound
             }
         }
