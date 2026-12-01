@@ -221,6 +221,17 @@ AI_SDK_OVERSIGHT = {
     "NOTIFIERS": [{"class": "LogNotifier"}, {"class": "LogNotifier", "name": "legal"}],
 }
 
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "{asctime} {levelname} {name}: {message}", "style": "{"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "loggers": {
+        "django_ai_sdk": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+        "studio": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    },
+}
+
 AI_SDK_RUNTIME_AGENT_BASES = [
     "studio.agents.runtime.DefaultRuntimeAgent",
 ]
