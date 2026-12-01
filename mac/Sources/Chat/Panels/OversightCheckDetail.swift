@@ -141,7 +141,7 @@ private struct RuleDetail: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(OversightFormat.label(review.queue)) queue · \(review.status == "open" ? "waiting" : OversightFormat.humanize(review.status))")
                             .font(.callout)
-                        if let agree = review.agree {
+                        if let agree = review.is_agreed {
                             Text(agree ? "The reviewer agreed with the rule." : "The reviewer disagreed with the rule.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }

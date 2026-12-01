@@ -210,15 +210,15 @@ AI_SDK_OVERSIGHT = {
     "DEFAULT_POLICY": "studio",
     "JUDGES": {
         "classifier": {
-            "class": "LLMJudge",
+            "kind": "llm",
             "model": OVERSIGHT_CLASSIFIER_MODEL,
             "timeout": 2.5,
             **_CLASSIFIER_KWARGS,
         },
-        "judge": {"class": "LLMJudge", "model": OVERSIGHT_JUDGE_MODEL},
+        "judge": {"kind": "llm", "model": OVERSIGHT_JUDGE_MODEL},
     },
     "DEADLINE_MS": {"gate": 3000, "tool": 3000, "finish": 5000},
-    "NOTIFIERS": ["LogNotifier", {"class": "LogNotifier", "name": "legal"}],
+    "NOTIFIERS": [{"class": "LogNotifier"}, {"class": "LogNotifier", "name": "legal"}],
 }
 
 AI_SDK_RUNTIME_AGENT_BASES = [

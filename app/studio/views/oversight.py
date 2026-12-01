@@ -12,8 +12,9 @@ from django_ai_sdk.agents.config import get_runtime_agent_class
 from django_ai_sdk.agents.models import AgentSettings
 from django_ai_sdk.agents.registry import registry
 from django_ai_sdk.errors import NotFound
-from django_ai_sdk.oversight import Maybe, Stage
+from django_ai_sdk.oversight import Stage
 from django_ai_sdk.oversight.agents import agent_key, declared_policy
+from django_ai_sdk.oversight.judges.base import is_function_judge, judge_label
 from django_ai_sdk.oversight.models import LensAnswer, RuleMatch, Turn
 from django_ai_sdk.oversight.permissions import METRICS, OversightAccess
 from django_ai_sdk.oversight.registry import get_policies, get_resolved_policy, run_policy_loaders
@@ -101,10 +102,9 @@ def _agents() -> list[Any]:
 async def _agent_policy(agent: Any) -> str:
     """The policy the agent's turns run under; "" when unguarded or its hook fails."""
     try:
-        name, _reason = await declared_policy(agent)
+        return await declared_policy(agent)
     except Exception:
         return ""
-    return name
 
 
 @router.get(
@@ -150,25 +150,19 @@ async def get_oversight_message_turn(request: HttpRequest, message_id: str) -> A
 
 
 def _judge_name(spec: Any) -> str:
-    """A judge's name: an alias, an optional alias ("judge?"), or the judge's own."""
-    if isinstance(spec, Maybe):
-        return f"{spec.alias}?"
-    if isinstance(spec, str):
-        return spec
-    if isinstance(spec, dict):
-        return str(spec.get("class", ""))
-    return str(getattr(spec, "display_name", "") or type(spec).__name__)
+    """The SDK's label for a judge, except that a function shows its own name."""
+    if is_function_judge(spec):
+        return getattr(spec, "__name__", type(spec).__name__)
+    return judge_label(spec)
 
 
 def _lens(lens: Any) -> LensSchema:
-    judges = getattr(lens, "judges", None)
-    steps = judges if judges is not None else lens.steps()
     return LensSchema(
         name=lens.name,
         label=str(lens.display_name),
-        question=str(getattr(lens, "question", "")),
+        question=str(lens.question),
         kind=lens.answer.kind,
-        answerers=[_judge_name(spec) for spec in steps],
+        answerers=[_judge_name(spec) for spec in lens.judges],
         detail=_jsonable(lens.describe()),
     )
 
@@ -184,7 +178,9 @@ def _rule(rule: Any) -> RuleSchema:
         notice=str(rule.notice),
         when=_jsonable(rule.when.to_dict()),
         then=_jsonable([action.to_dict() for action in rule.then]),
-        message=str(rule.message or ""),
+        message="; ".join(
+            str(action.message) for action in rule.then if getattr(action, "message", "")
+        ),
     )
 
 
