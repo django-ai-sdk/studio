@@ -12,6 +12,13 @@ reset:
 run port="8000":
     uv run python manage.py runserver {{port}}
 
+[doc("Fictional help desk for screenshots on a separate db; needs SHOWCASE_PASSWORD")]
+showcase port="8010":
+    rm -f showcase.sqlite3 showcase.sqlite3.dbos.sqlite3
+    SQLITE_PATH=showcase.sqlite3 uv run python manage.py migrate -v 0
+    SQLITE_PATH=showcase.sqlite3 uv run python manage.py load_showcase
+    SQLITE_PATH=showcase.sqlite3 uv run python manage.py runserver {{port}}
+
 db:
     uv run sqlite_web db.sqlite3
 
