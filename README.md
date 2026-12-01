@@ -7,6 +7,15 @@
   <a href="https://github.com/django-ai-sdk/studio/releases">Releases</a>
 </div>
 
+<picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/chat-dark.png"><img src=".github/screenshots/chat.png" alt="A chat in Studio for Mac, with a tool call, citations and a table" width="100%"></picture>
+
+<table>
+  <tr>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/agents-dark.png"><img src=".github/screenshots/agents.png" alt="The agents overview in Studio for Mac"></picture></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/run-dark.png"><img src=".github/screenshots/run.png" alt="A workflow run in Studio for Mac, waiting for approval"></picture></td>
+  </tr>
+</table>
+
 ## What's inside
 
 - [`app/`](app/): Django projects built on [django-ai-sdk](https://github.com/django-ai-sdk/django-ai-sdk), with a web server and a workflow worker

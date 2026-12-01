@@ -181,10 +181,6 @@ def _refund_thread() -> list[dict[str, Any]]:
                 "whether this amount needs a manager before drafting the reply."
             ),
             tools=[search, _tool("artifact_citations_artifact", {}, citations)],
-            sources=[
-                {"index": 1, "title": "Billing and refunds", "source_id": "billing"},
-                {"index": 2, "title": "Refund approval limits", "source_id": "limits"},
-            ],
             ms=3100,
         ),
         _user("Great. Can you make the reply a little shorter?"),
@@ -413,6 +409,7 @@ class Command(BaseCommand):
                 step_name=name,
                 status=status,
                 output=output,
+                detail=REFUND_FLOW["steps"][1]["config"]["prompt"] if status == "waiting" else "",
                 started_at=now - timedelta(minutes=started) if started else None,
                 completed_at=now - timedelta(minutes=done) if done else None,
             )
