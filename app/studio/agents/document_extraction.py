@@ -12,8 +12,8 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AnonymousUser
 
 
-class PirateExtractionAgent(Agent):
-    name = "Extraction Agent"
+class DocumentExtractionAgent(Agent):
+    name = "Document Extraction"
     model = settings.AI_SDK_DEFAULT_MODEL
     hidden = True
     llm = openai_responses_chat

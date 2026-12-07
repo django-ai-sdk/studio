@@ -193,8 +193,8 @@ STORAGES = {
 
 
 AI_SDK_AGENTS = [
-    "studio.agents.pirate_basic.PirateBasicAgent",
-    "studio.agents.agent_swarm.PirateSwarmAgent",
+    "studio.agents.workspace_assistant.WorkspaceAssistantAgent",
+    "studio.agents.workspace_coordinator.WorkspaceCoordinatorAgent",
     "studio.agents.deep_research.DeepResearchAgent",
 ]
 

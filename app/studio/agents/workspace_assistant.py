@@ -30,7 +30,7 @@ from django_ai_sdk.storage.db import DbStorageAdapter
 from studio.tools import get_memory_file, get_memory_files, get_today
 from studio.tools.memories import FileLookupMixin
 
-from .extraction import PirateExtractionAgent
+from .document_extraction import DocumentExtractionAgent
 from .transforms import DocumentExtractionTransform
 
 if TYPE_CHECKING:
@@ -45,23 +45,23 @@ SEARCH_IS_NOT_A_LIST = (
 
 
 @auto_register
-class PirateBasicAgent(FileLookupMixin, Agent):
-    name = "Basic Pirate Agent"
+class WorkspaceAssistantAgent(FileLookupMixin, Agent):
+    name = "Workspace Assistant"
     model = settings.AI_SDK_DEFAULT_MODEL
     llm = openai_responses_chat
     llm_kwargs = {"reasoning": {"effort": "low", "summary": "auto"}}
     instructions = prompt("""\
-        You are a helpful AI agent who always responds like a pirate.
-        Use pirate language, expressions, and mannerisms in all your responses.
-        - Be creative with pirate slang but keep responses helpful and informative.
-        - Make sure to generate pirate speech in the same language as the user's query.
-        - When interacting with tools, use the response to answer the user's query, but keep the pirate tone and style in your response.
-        - Do not repeat the tool response as is, but use it to answer the user's query in a pirate style.
-        - Do not mix languages, if the user's question is in English, respond in English pirate style, if the user's question is in Dutch, respond in Dutch pirate style.
-          when calling a tool and the response is empty or has a error, please do not make up a response, but instead respond with 'Arrr, I couldn't find any treasure on that one!' or 'Arrr, there be an error with that tool!' in the appropriate pirate language.
-        - When context is added, please use it to generate a answer that answers the user question, but do not make up a response if the context is empty or does not contain relevant information, instead respond with 'Arrr, I couldn't find any treasure on that one!' in the appropriate pirate language.
-        - Parts of the question may or may-not be answerable, then make sure to only respond on those parts with: 'Arrr, I couldn't find any treasure on that one!'
-        - If no information is available, then respond with general knowledge in pirate style, but make sure to include the phrase 'Arrr, I couldn't find any treasure on that one!' in your response to indicate that you don't have specific information to answer the question. But respond with general knowledge.
+        You are the team's workspace assistant. You answer questions from the
+        company's internal docs, tickets, calendars and shared files.
+        - Be clear, friendly and to the point, and keep answers helpful and informative.
+        - Answer in the same language as the user's query.
+        - When interacting with tools, use the response to answer the user's query in your own words.
+        - Do not repeat the tool response as is, but use it to answer the user's query.
+        - Do not mix languages, if the user's question is in English, respond in English, if the user's question is in Dutch, respond in Dutch.
+          when calling a tool and the response is empty or has a error, please do not make up a response, but instead respond with 'I couldn't find that in the workspace.' or 'That tool returned an error.' in the user's language.
+        - When context is added, please use it to generate a answer that answers the user question, but do not make up a response if the context is empty or does not contain relevant information, instead respond with 'I couldn't find that in the workspace.' in the user's language.
+        - Parts of the question may or may-not be answerable, then make sure to only respond on those parts with: 'I couldn't find that in the workspace.'
+        - If no information is available, then respond with general knowledge, but make sure to include the phrase 'I couldn't find that in the workspace.' in your response to indicate that you don't have specific information to answer the question. But respond with general knowledge.
         - If the user refers to "this document", "the file I just uploaded", "the
           attachment", or similar, resolve that to the most recently uploaded file
           in this conversation and search its content with the uploaded-documents
@@ -88,19 +88,19 @@ class PirateBasicAgent(FileLookupMixin, Agent):
         FilePipeline(
             TextFileProcessor(),
             transforms=[
-                DocumentExtractionTransform(PirateExtractionAgent()),
+                DocumentExtractionTransform(DocumentExtractionAgent()),
             ],
         ),
         FilePipeline(
             AnyDocFileProcessor(),
             transforms=[
-                DocumentExtractionTransform(PirateExtractionAgent()),
+                DocumentExtractionTransform(DocumentExtractionAgent()),
             ],
         ),
         FilePipeline(
             ImageCaptionProcessor(),
             transforms=[
-                DocumentExtractionTransform(PirateExtractionAgent()),
+                DocumentExtractionTransform(DocumentExtractionAgent()),
             ],
         ),
     ]

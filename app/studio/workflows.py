@@ -8,27 +8,27 @@ from django_ai_sdk.workflows.schemas import (
     WorkflowDefinition,
 )
 
-from studio.agents.pirate_basic import PirateBasicAgent
+from studio.agents.workspace_assistant import WorkspaceAssistantAgent
 
-PIRATE = PirateBasicAgent().agent_id
+WORKSPACE_ASSISTANT = WorkspaceAssistantAgent().agent_id
 
 register_workflow(
     WorkflowDefinition(
-        name="harbour-report",
+        name="office-weather-report",
         input_fields={
             "brief": FieldDefinition(
                 required=False,
                 default=(
                     "Call the weather tool for Rotterdam and report the conditions as a "
-                    "ship's log entry. Three sentences. Do not invent a forecast if the "
+                    "note for the team channel. Three sentences. Do not invent a forecast if the "
                     "tool returns an error — say so instead."
                 ),
             )
         },
-        steps=[StepDefinition(name="forecast", agent_id=PIRATE, history=["brief"])],
+        steps=[StepDefinition(name="forecast", agent_id=WORKSPACE_ASSISTANT, history=["brief"])],
         listeners=[
             ListenerDefinition(
-                type="thread_message", config={"agent_id": PIRATE, "step": "forecast"}
+                type="thread_message", config={"agent_id": WORKSPACE_ASSISTANT, "step": "forecast"}
             )
         ],
     )
@@ -36,7 +36,7 @@ register_workflow(
 
 register_workflow(
     WorkflowDefinition(
-        name="sailing-verdict",
+        name="office-day-verdict",
         input_fields={
             "brief": FieldDefinition(
                 required=False,
@@ -44,14 +44,14 @@ register_workflow(
             )
         },
         steps=[
-            StepDefinition(name="forecast", agent_id=PIRATE, history=["brief"]),
+            StepDefinition(name="forecast", agent_id=WORKSPACE_ASSISTANT, history=["brief"]),
             StepDefinition(
                 name="verdict",
-                agent_id=PIRATE,
+                agent_id=WORKSPACE_ASSISTANT,
                 requires=["forecast"],
                 output_fields={
-                    "sailing": FieldDefinition(
-                        type="str", description="good | risky | stay ashore"
+                    "office_day": FieldDefinition(
+                        type="str", description="go in | risky | work from home"
                     ),
                     "windspeed_kmh": FieldDefinition(type="float"),
                 },

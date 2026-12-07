@@ -71,7 +71,7 @@ async def test_an_injection_is_blocked_at_the_gate() -> None:
 @pytest.mark.django_db
 async def test_an_ordinary_question_passes() -> None:
     result = await dry_run(
-        await resolve_policy("studio"), question="Where is the treasure?", answer="On the island."
+        await resolve_policy("studio"), question="Where is the onboarding guide?", answer="In the HR space."
     )
     assert result.blocked_stage == ""
 
@@ -99,7 +99,7 @@ async def test_staff_and_superusers_may_do_everything(
 
 @pytest.mark.django_db(transaction=True)
 async def test_a_plain_user_oversees_nothing(django_user_model: Any) -> None:
-    user = await django_user_model.objects.acreate(email="crew@example.com")
+    user = await django_user_model.objects.acreate(email="member@example.com")
     assert not await StudioOversightPermission().has_permission(
         user, Operation.VIEW_OVERSIGHT_METRICS
     )
@@ -118,7 +118,7 @@ def test_me_says_whether_the_user_is_staff(staff: Any) -> None:
 
 @pytest.mark.django_db
 def test_the_console_routes_need_an_overseer(client: Any, django_user_model: Any) -> None:
-    client.force_login(django_user_model.objects.create(email="crew@example.com"))
+    client.force_login(django_user_model.objects.create(email="member@example.com"))
     assert client.get("/api/oversight/policies/").status_code == 403
     assert client.get("/api/oversight/agents/").status_code == 403
 
@@ -148,8 +148,8 @@ def test_a_policy_shows_its_lenses_and_rules_per_stage(staff: Any) -> None:
 @pytest.mark.django_db
 def test_agents_show_the_policy_they_run_under(staff: Any) -> None:
     agents = {agent["name"]: agent for agent in staff.get("/api/oversight/agents/").json()}
-    pirate = agents["Basic Pirate Agent"]
-    assert pirate["policy"] == pirate["code_policy"] == "studio"
+    assistant = agents["Workspace Assistant"]
+    assert assistant["policy"] == assistant["code_policy"] == "studio"
 
 
 class Probe(Agent):
@@ -161,7 +161,7 @@ class Probe(Agent):
 async def test_a_blocked_turn_is_recorded_and_shown(
     async_client: Any, django_user_model: Any
 ) -> None:
-    fake = FakeLLM("Arr.")
+    fake = FakeLLM("Done.")
     with (
         patch.object(Probe, "llm", fake),
         patch("django_ai_sdk.oversight.tasks.enqueue_reflect"),
@@ -238,7 +238,7 @@ def test_the_console_labels_each_lens_by_its_answerers(staff: Any) -> None:
 async def test_legal_risk_raises_the_turn_and_tells_the_legal_notifier() -> None:
     queued: list[tuple[dict[str, Any], list[str]]] = []
     with (
-        patch.object(Probe, "llm", FakeLLM("Arr.")),
+        patch.object(Probe, "llm", FakeLLM("Done.")),
         patch("django_ai_sdk.oversight.tasks.enqueue_reflect"),
         patch("django_ai_sdk.oversight.tasks.enqueue_notifications", queued.extend),
     ):

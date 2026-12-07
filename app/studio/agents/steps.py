@@ -8,7 +8,7 @@ from pydantic import BaseModel
 if TYPE_CHECKING:
     from django_ai_sdk.workflows.steps import WorkflowContext
 
-from .extraction import PirateExtractionAgent
+from .document_extraction import DocumentExtractionAgent
 
 
 class ThreadDigest(BaseModel):
@@ -33,7 +33,7 @@ class GatherStep(Step):
 
 
 class DigestStep(AgentStep):
-    agent = PirateExtractionAgent
+    agent = DocumentExtractionAgent
     schema = ThreadDigest
     instructions = (
         "You summarise conversations. Reply with a title of at most six "
