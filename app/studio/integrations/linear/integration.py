@@ -4,5 +4,5 @@ from django_ai_sdk.integrations.linear.integration import LinearIntegration as _
 
 
 class LinearIntegration(_LinearIntegration):
-    hint = "Engineering issue tracker for the Pirate Speak demo project."
+    hint = "Engineering issue tracker for the team's tickets and projects."
     default_tools = ["list_issues"]
