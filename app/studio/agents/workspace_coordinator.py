@@ -1,23 +1,17 @@
 from __future__ import annotations
 
 import random
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
 
 from django.conf import settings
 from django.utils import timezone
 from django_ai_sdk import Agent
-from django_ai_sdk.adapters.base import Run, Stream
 from django_ai_sdk.adapters.suggestions import DefaultSuggestionGenerator
-from django_ai_sdk.agents import ToolAgent, ToolAgentConfig, auto_register
-from django_ai_sdk.agents.tool_agent import default_hooks
+from django_ai_sdk.agents import auto_register
 from django_ai_sdk.common import prompt
 from django_ai_sdk.generators import openai_responses_chat
 from django_ai_sdk.permissions import IsAdminUser
 from haystack.tools import Tool
-
-if TYPE_CHECKING:
-    from django.contrib.auth.base_user import AbstractBaseUser
-    from django.contrib.auth.models import AnonymousUser
 
 
 def _find_free_slots(
@@ -155,40 +149,3 @@ class WorkspaceCoordinatorAgent(Agent):
     suggestion_generator = DefaultSuggestionGenerator
 
     max_agent_steps = 10
-
-    async def get_run_adapter(
-        self,
-        thread_id: str | None = None,
-        user: AbstractBaseUser | AnonymousUser | None = None,
-    ) -> Run:
-        return Run(generator=self.get_llm())
-
-    async def get_pipeline_adapter(
-        self,
-        thread_id: str | None = None,
-        user: AbstractBaseUser | AnonymousUser | None = None,
-    ) -> Stream:
-        generator = self.get_llm()
-        storage_adapter = await self.get_storage_adapter(thread_id)
-
-        tool_agent = ToolAgent(
-            config=ToolAgentConfig(
-                model=self.get_model(),
-                system_prompt=self.get_system_prompt(),
-                tools=await self.get_tools(thread_id=thread_id or "", user=user),
-                exit_conditions=["text"],
-                max_agent_steps=self.max_agent_steps,
-                hooks=default_hooks(self),
-            ),
-            generator=generator,
-        )
-
-        pipeline = tool_agent.pipeline()
-
-        return Stream(
-            pipeline=pipeline,
-            generator=generator,
-            storage_adapter=storage_adapter,
-            citation_registry=self.get_citation_registry(),
-            suggestion_generator=self.get_suggestion_generator(),
-        )
