@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from django.conf import settings
 from django_ai_sdk import (
     Agent,
@@ -22,7 +20,6 @@ from django_ai_sdk import (
     TerminalArtifact,
     TestResultsArtifact,
 )
-from django_ai_sdk.adapters.base import Run
 from django_ai_sdk.agents import auto_register
 from django_ai_sdk.common import prompt
 from django_ai_sdk.generators import openai_responses_chat
@@ -30,10 +27,6 @@ from django_ai_sdk.protocols.vercel import VercelProtocolHandler
 from django_ai_sdk.storage.db import DbStorageAdapter
 
 from studio.tools import get_today
-
-if TYPE_CHECKING:
-    from django.contrib.auth.base_user import AbstractBaseUser
-    from django.contrib.auth.models import AnonymousUser
 
 
 @auto_register
@@ -79,10 +72,3 @@ class WorkspaceAgent(Agent):
         TerminalArtifact,
         TestResultsArtifact,
     ]
-
-    async def get_run_adapter(
-        self,
-        thread_id: str | None = None,
-        user: AbstractBaseUser | AnonymousUser | None = None,
-    ) -> Run:
-        return Run(generator=self.get_llm())
