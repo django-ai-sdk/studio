@@ -7,6 +7,7 @@ from django_ai_sdk import Agent
 from django_ai_sdk.adapters.base import Run, Stream
 from django_ai_sdk.adapters.suggestions import DefaultSuggestionGenerator
 from django_ai_sdk.agents import ToolAgent, ToolAgentConfig, auto_register
+from django_ai_sdk.agents.tool_agent import default_hooks
 from django_ai_sdk.common import prompt
 from django_ai_sdk.files import (
     AnyDocFileProcessor,
@@ -196,6 +197,8 @@ class WorkspaceAssistantAgent(FileLookupMixin, Agent):
                 model=self.get_model(),
                 system_prompt=self.get_system_prompt(),
                 tools=tools,
+                max_agent_steps=self.max_agent_steps,
+                hooks=default_hooks(self),
             ),
             generator=generator,
         )

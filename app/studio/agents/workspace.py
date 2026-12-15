@@ -22,8 +22,8 @@ from django_ai_sdk import (
     TerminalArtifact,
     TestResultsArtifact,
 )
-from django_ai_sdk.adapters.base import Run, Stream
-from django_ai_sdk.agents import ToolAgent, ToolAgentConfig, auto_register
+from django_ai_sdk.adapters.base import Run
+from django_ai_sdk.agents import auto_register
 from django_ai_sdk.common import prompt
 from django_ai_sdk.generators import openai_responses_chat
 from django_ai_sdk.protocols.vercel import VercelProtocolHandler
@@ -86,29 +86,3 @@ class WorkspaceAgent(Agent):
         user: AbstractBaseUser | AnonymousUser | None = None,
     ) -> Run:
         return Run(generator=self.get_llm())
-
-    async def get_pipeline_adapter(
-        self,
-        thread_id: str | None = None,
-        user: AbstractBaseUser | AnonymousUser | None = None,
-    ) -> Stream:
-
-        generator = self.get_llm()
-        storage_adapter = await self.get_storage_adapter(thread_id)
-
-        tools = await self.get_tools(thread_id=thread_id or "", user=user)
-
-        tool_agent = ToolAgent(
-            config=ToolAgentConfig(
-                model=self.get_model(),
-                system_prompt=self.get_system_prompt(),
-                tools=tools,
-            ),
-            generator=generator,
-        )
-
-        return Stream(
-            pipeline=tool_agent.pipeline(),
-            generator=generator,
-            storage_adapter=storage_adapter,
-        )
