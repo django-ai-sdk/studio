@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from django.conf import settings
 from django_ai_sdk import Agent
-from django_ai_sdk.adapters.base import Run, Stream
 from django_ai_sdk.adapters.suggestions import DefaultSuggestionGenerator
-from django_ai_sdk.agents import ToolAgent, ToolAgentConfig, auto_register
-from django_ai_sdk.agents.tool_agent import default_hooks
+from django_ai_sdk.agents import auto_register
 from django_ai_sdk.common import prompt
 from django_ai_sdk.files import (
     AnyDocFileProcessor,
@@ -35,8 +33,6 @@ from .document_extraction import DocumentExtractionAgent
 from .transforms import DocumentExtractionTransform
 
 if TYPE_CHECKING:
-    from django.contrib.auth.base_user import AbstractBaseUser
-    from django.contrib.auth.models import AnonymousUser
     from django.db.models import QuerySet
 
 SEARCH_IS_NOT_A_LIST = (
@@ -155,60 +151,8 @@ class WorkspaceAssistantAgent(FileLookupMixin, Agent):
     async def get_rag_pipeline(self, memory_id: str | None = None) -> QdrantBM25HybridRAG | None:
         return await self.get_rag_pipeline_qdrant(memory_id)
 
-    async def get_run_adapter(
-        self,
-        thread_id: str | None = None,
-        user: AbstractBaseUser | AnonymousUser | None = None,
-    ) -> Run:
-        generator = self.get_llm()
-        return Run(generator=generator)
-
-    async def get_pipeline_adapter(
-        self,
-        thread_id: str | None = None,
-        user: AbstractBaseUser | AnonymousUser | None = None,
-    ) -> Stream:
-        generator = self.get_llm()
-
-        storage_adapter = await self.get_storage_adapter(thread_id)
-
-        citation_registry = self.get_citation_registry()
-        citation_formatter = self.get_citation_formatter()
-
-        tools = await self.get_tools(
-            thread_id=thread_id or "",
-            user=user,
-        )
-
-        if self.rag_provider and thread_id:
-            rag_tools = await self.get_rag_tools(
-                thread_id=thread_id,
-                citation_registry=citation_registry,
-                citation_formatter=citation_formatter,
-                user=user,
-            )
-            if any(tool.name == "get_files" for tool in tools):
-                for rag_tool in rag_tools:
-                    rag_tool.description += SEARCH_IS_NOT_A_LIST
-            tools.extend(rag_tools)
-
-        tool_agent = ToolAgent(
-            config=ToolAgentConfig(
-                model=self.get_model(),
-                system_prompt=self.get_system_prompt(),
-                tools=tools,
-                max_agent_steps=self.max_agent_steps,
-                hooks=default_hooks(self),
-            ),
-            generator=generator,
-        )
-
-        pipeline = tool_agent.pipeline()
-
-        return Stream(
-            pipeline=pipeline,
-            generator=generator,
-            storage_adapter=storage_adapter,
-            citation_registry=citation_registry,
-            suggestion_generator=self.get_suggestion_generator(),
-        )
+    async def get_rag_tools(self, thread_id: str, **kwargs: Any) -> list[Any]:
+        rag_tools = await super().get_rag_tools(thread_id, **kwargs)
+        for rag_tool in rag_tools:
+            rag_tool.description += SEARCH_IS_NOT_A_LIST
+        return rag_tools
