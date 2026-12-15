@@ -1,8 +1,8 @@
 """Dutch personal data, secrets, refusals and injections for Studio's oversight policy.
 
 The SDK ships only what holds in every country and language. A host adds its own
-country kinds with `register_pii_kind`, and its own words by extending the SDK's
-pattern tables. This module does both for Dutch.
+country kinds with `register_pii_kind`, and its own words by extending the pattern
+tables. This module does both for Dutch.
 
 The kinds are registered when this module is imported. The SDK imports every app's
 `oversight` module at startup, and `studio.oversight` imports this one, so stored
@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import re
 
-from django_ai_sdk.oversight import INJECTION_PATTERNS, SECRET_PATTERNS, register_pii_kind
+from django_ai_sdk.oversight import SECRET_PATTERNS, register_pii_kind
 from django_ai_sdk.oversight.patterns import REFUSAL_PATTERNS
+
+from studio.oversight.injection import INJECTION_PATTERNS
 
 _SEP = r"[\s\-./​‌‍⁠﻿]"
 
