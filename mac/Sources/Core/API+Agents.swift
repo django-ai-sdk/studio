@@ -57,11 +57,20 @@ struct RuntimeAgent: Decodable, Hashable, Identifiable {
     let file_upload: Bool
     let vision: Bool
     let active: Bool
+    var required_tools: [String]? = nil
+    var subagents: [Subagent]? = nil
     let permissions: ObjectPermissions?
 
     var canEdit: Bool { permissions.map { $0.can_write || $0.can_manage } ?? false }
     var canDelete: Bool { permissions.map { $0.can_delete || $0.can_manage } ?? false }
     var canManageAccess: Bool { permissions?.can_manage ?? false }
+}
+
+struct Subagent: Codable, Hashable, Identifiable {
+    var agent: String
+    var description: String = ""
+    var max_tool_calls: Int? = nil
+    var id: String { agent }
 }
 
 struct RuntimeAgentBase: Decodable, Hashable, Identifiable {
@@ -83,6 +92,7 @@ struct IntegrationOption: Decodable, Hashable, Identifiable {
     let hint: String?
     let kind: String?
     let connected: Bool?
+    var supports_connect: Bool? = nil
     var id: String { name }
 }
 
@@ -172,6 +182,14 @@ extension API {
 
     func integrations() async throws -> [IntegrationOption] {
         try await json([IntegrationOption].self, "GET", "/api/integrations/")
+    }
+
+    func reconnectIntegration(_ name: String) async throws {
+        try await ok("POST", "/api/integrations/\(name)/reconnect")
+    }
+
+    func disconnectIntegration(_ name: String) async throws {
+        try await ok("POST", "/api/integrations/\(name)/disconnect")
     }
 
     func memories() async throws -> [MemoryOption] {
