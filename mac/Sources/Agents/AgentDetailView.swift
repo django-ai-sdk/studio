@@ -2,9 +2,6 @@ import AuthenticationServices
 import SwiftUI
 
 struct AgentDetailView: View {
-    private static let connectCallbackScheme = "studio"
-    private static let connectReturnURL = "studio://connected"
-
     let agentID: String
     var onDeleted: () -> Void
 
@@ -191,9 +188,7 @@ struct AgentDetailView: View {
                         HStack {
                             Label(integration.label, systemImage: "puzzlepiece.extension")
                             Spacer()
-                            Text(integration.status.capitalized)
-                                .font(.caption)
-                                .foregroundStyle(integration.status == "active" ? .green : .orange)
+                            IntegrationStatusBadge(status: integration.status)
                             connectionMenu(integration.server_name)
                         }
                     }
@@ -275,24 +270,7 @@ struct AgentDetailView: View {
     }
 
     private func connect(_ name: String) async {
-        await changeConnection(name) {
-            let start = try await app.api.connectIntegration(name, returnURL: Self.connectReturnURL)
-            let callback: URL
-            do {
-                callback = try await webAuthenticationSession.authenticate(
-                    using: start, callbackURLScheme: Self.connectCallbackScheme, preferredBrowserSession: .shared
-                )
-            } catch ASWebAuthenticationSessionError.canceledLogin {
-                return
-            }
-            let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            let values = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
-            if let error = values["error"] { throw APIError(message: "Couldn't connect: \(error)") }
-            guard let code = values["code"], !code.isEmpty, let state = values["state"] else {
-                throw APIError(message: "The sign-in didn't return a code. Try again.")
-            }
-            try await app.api.completeIntegration(name, code: code, state: state)
-        }
+        await changeConnection(name) { try await webAuthenticationSession.connectIntegration(name, api: app.api) }
     }
 
     private func reconnect(_ name: String) async {
