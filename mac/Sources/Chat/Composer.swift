@@ -154,11 +154,23 @@ struct Composer: View {
         }
     }
 
+    private var cancelButton: some View {
+        Button("Cancel", systemImage: "xmark") { chat.cancelReply() }
+            .buttonStyle(.borderless)
+            .help("End the answer on the server")
+    }
+
     @ViewBuilder private var sendButton: some View {
         if chat.streaming {
+            if chat.isDurable { cancelButton }
             Button("Stop", systemImage: "stop.fill") { chat.stop() }
                 .prominentCircleButton()
-                .help("Stop generating (⌘.)")
+                .help(chat.isDurable ? "Stop following; the answer keeps going and you can continue (⌘.)" : "Stop generating (⌘.)")
+        } else if chat.detached {
+            cancelButton
+            Button("Continue", systemImage: "play.fill") { chat.continueReply() }
+                .prominentCircleButton()
+                .help("Continue where you left off (⇧⌘↩)")
         } else {
             Button("Send", systemImage: "arrow.up", action: submit)
                 .prominentCircleButton()

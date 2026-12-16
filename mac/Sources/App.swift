@@ -63,6 +63,12 @@ struct StudioCommands: Commands {
             Button("Stop Generating") { store.chat.stop() }
                 .keyboardShortcut(".")
                 .disabled(!store.chat.streaming)
+            Button("Continue Answer") { store.chat.continueReply() }
+                .keyboardShortcut(.return, modifiers: [.command, .shift])
+                .disabled(!store.chat.detached)
+            Button("Cancel Answer") { store.chat.cancelReply() }
+                .keyboardShortcut(".", modifiers: [.command, .option])
+                .disabled(!store.chat.canCancelReply)
             Divider()
             Button("Rename…") { if let threadID { store.beginRename(threadID) } }
                 .disabled(threadID == nil)
