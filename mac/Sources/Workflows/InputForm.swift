@@ -167,7 +167,8 @@ private struct ChatStyleField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField(prompt, text: $text, axis: .vertical)
+            TextField(text: $text, prompt: Text(prompt), axis: .vertical) { Text(prompt) }
+                .labelsHidden()
                 .textFieldStyle(.plain)
                 .lineLimit(1...6)
                 .padding(.horizontal, 4)

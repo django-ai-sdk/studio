@@ -21,6 +21,28 @@ struct ArtifactView: View {
             ErrorCallout(message: "\(kind.label) failed: \(error)")
         } else if part["state"]?.string == "input-streaming" || (Part.isRunning(part) && args.object?.isEmpty != false) {
             ArtifactPlaceholder(kind: kind)
+        } else if name == "artifact_image_artifact" {
+            ImageBody(args: args, maxSide: 360)
+                .onTapGesture { presented = true }
+                .accessibilityAddTraits(.isButton)
+                .help("Open the image")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .sheet(isPresented: $presented) {
+                    ArtifactSheet(title: kind.label, kind: kind) {
+                        VStack(spacing: 12) {
+                            ImageBody(args: args, maxSide: 480)
+                            if let alt = args["alt"]?.string, !alt.isEmpty {
+                                Text(alt)
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.center)
+                                    .textSelection(.enabled)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
         } else {
             card
         }
@@ -341,6 +363,7 @@ private struct MonoBlock: View {
 
 private struct ImageBody: View {
     let args: JSON
+    var maxSide: CGFloat? = 420
     @Environment(AppStore.self) private var app: AppStore?
 
     var body: some View {
@@ -352,7 +375,7 @@ private struct ImageBody: View {
             AsyncImage(url: url) { image in
                 image.resizable().scaledToFit()
             } placeholder: { ProgressView() }
-            .frame(maxHeight: 420)
+            .frame(maxWidth: maxSide, maxHeight: maxSide)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityLabel(args["alt"]?.string ?? "Image")
         }
@@ -362,10 +385,10 @@ private struct ImageBody: View {
         DecodedImage(source: source) { image in
             image.resizable().scaledToFit()
         } placeholder: {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+            ProgressView().frame(width: 120, height: 120)
         }
-        .frame(maxHeight: 420)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .frame(maxWidth: maxSide, maxHeight: maxSide)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityLabel(label)
     }
 }
