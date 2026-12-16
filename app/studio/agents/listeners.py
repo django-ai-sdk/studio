@@ -4,6 +4,10 @@ import json
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from django_ai_sdk.agents.services import AgentService
+from django_ai_sdk.common import ChatMessage
+from django_ai_sdk.conversation.utils import generate_thread_title
+from django_ai_sdk.storage.services import ThreadService
 from django_ai_sdk.workflows.listeners import RunListener
 
 if TYPE_CHECKING:
@@ -30,9 +34,6 @@ class ThreadMessageListener(RunListener):
             raise ValueError("takes `agent_id` and `step`, both strings")
 
     async def on_run_end(self, ctx: WorkflowContext, error: BaseException | None) -> None:
-        from django_ai_sdk.common import ChatMessage
-        from django_ai_sdk.storage.services import ThreadService
-
         if error is not None:
             return
         agent_id = self.config.get("agent_id", "")
@@ -42,27 +43,22 @@ class ThreadMessageListener(RunListener):
         if ctx.user is None or ctx.user.is_anonymous:
             return
 
-        content = _as_text(payload)
+        content = payload_text(payload)
         source = ctx.workflow or f"workflow:{ctx.run_id}"
         thread_id = await ThreadService.create_thread(
             agent_id,
             title=source,
-            metadata={"created_via": "listener:thread_message"},
+            metadata={"created_via": "listener:thread_message", "source": "workflow"},
             user=ctx.user,
         )
         storage = await ThreadService.storage_for_thread(thread_id, user=ctx.user)
         await storage.store_chat_message(
             ChatMessage(id=str(uuid.uuid4()), role="assistant", content=content)
         )
-        await _retitle(thread_id, content, agent_id, ctx)
+        await retitle_thread(thread_id, content, agent_id, ctx)
 
 
-async def _retitle(thread_id: str, content: str, agent_id: str, ctx: WorkflowContext) -> None:
-    from django_ai_sdk.agents.services import AgentService
-    from django_ai_sdk.common import ChatMessage
-    from django_ai_sdk.conversation.utils import generate_thread_title
-    from django_ai_sdk.storage.services import ThreadService
-
+async def retitle_thread(thread_id: str, content: str, agent_id: str, ctx: WorkflowContext) -> None:
     try:
         agent = await AgentService.get(agent_id)
     except ValueError:
@@ -80,7 +76,7 @@ async def _retitle(thread_id: str, content: str, agent_id: str, ctx: WorkflowCon
         await ThreadService.update_thread(thread_id, title=title, user=ctx.user)
 
 
-def _as_text(payload: Any) -> str:
+def payload_text(payload: Any) -> str:
     if isinstance(payload, str):
         return payload
     return json.dumps(payload, default=str, indent=2)
