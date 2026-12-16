@@ -10,7 +10,7 @@ from django.db import models
 class UserManager(BaseUserManager["User"]):
     use_in_migrations = True
 
-    def _create_user(self, email: str, password: str | None, **extra_fields: object) -> User:
+    def save_user(self, email: str, password: str | None, **extra_fields: object) -> User:
         if not email:
             raise ValueError("The email address must be set")
         email = self.normalize_email(email)
@@ -19,7 +19,7 @@ class UserManager(BaseUserManager["User"]):
         user.save(using=self._db)
         return user
 
-    async def _acreate_user(self, email: str, password: str | None, **extra_fields: object) -> User:
+    async def asave_user(self, email: str, password: str | None, **extra_fields: object) -> User:
         if not email:
             raise ValueError("The email address must be set")
         email = self.normalize_email(email)
@@ -31,14 +31,14 @@ class UserManager(BaseUserManager["User"]):
     def create_user(self, email: str, password: str | None = None, **extra_fields: object) -> User:
         extra_fields.setdefault("is_staff", False)
         extra_fields.setdefault("is_superuser", False)
-        return self._create_user(email, password, **extra_fields)
+        return self.save_user(email, password, **extra_fields)
 
     async def acreate_user(
         self, email: str, password: str | None = None, **extra_fields: object
     ) -> User:
         extra_fields.setdefault("is_staff", False)
         extra_fields.setdefault("is_superuser", False)
-        return await self._acreate_user(email, password, **extra_fields)
+        return await self.asave_user(email, password, **extra_fields)
 
     def create_superuser(
         self, email: str, password: str | None = None, **extra_fields: object
@@ -51,7 +51,7 @@ class UserManager(BaseUserManager["User"]):
         if extra_fields.get("is_superuser") is not True:
             raise ValueError("Superuser must have is_superuser=True.")
 
-        return self._create_user(email, password, **extra_fields)
+        return self.save_user(email, password, **extra_fields)
 
     async def acreate_superuser(
         self, email: str, password: str | None = None, **extra_fields: object
@@ -64,7 +64,7 @@ class UserManager(BaseUserManager["User"]):
         if extra_fields.get("is_superuser") is not True:
             raise ValueError("Superuser must have is_superuser=True.")
 
-        return await self._acreate_user(email, password, **extra_fields)
+        return await self.asave_user(email, password, **extra_fields)
 
 
 class User(AbstractUser):

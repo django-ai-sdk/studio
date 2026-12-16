@@ -9,7 +9,7 @@ from django_ai_sdk.memories.schemas import DocumentExtraction, Predicate
 
 MAX_CONTENT_LENGTH = 10_000
 
-_PREDICATES = "\n".join(f"- {p}" for p in Predicate.__members__.values())
+PREDICATES = "\n".join(f"- {p}" for p in Predicate.__members__.values())
 
 EXTRACTION_PROMPT = f"""You are a structured information extractor.
 
@@ -22,7 +22,7 @@ Given the document text below, extract:
 
 Allowed predicate values:
 
-{_PREDICATES}
+{PREDICATES}
 
 Guidelines:
 - Map real relationships to these predicate IDs when appropriate.
@@ -36,11 +36,11 @@ Return the output strictly in the DocumentExtraction format.
 
 class DocumentExtractionTransform(BaseTransform):
     def __init__(self, agent: Any) -> None:
-        self._agent = agent
+        self.agent = agent
 
     async def run(self, data: Any, **kwargs: Any) -> DocumentExtraction | Any:
         content = data if isinstance(data, str) else json.dumps(data, default=str)
-        result = await self._agent.run(
+        result = await self.agent.run(
             [ChatMessage(role="user", content=content[:MAX_CONTENT_LENGTH])],
             system_prompt=EXTRACTION_PROMPT,
             response_format=DocumentExtraction,

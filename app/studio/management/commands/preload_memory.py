@@ -29,9 +29,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args: object, **options: object) -> None:
-        asyncio.run(self._handle_async(*args, **options))
+        asyncio.run(self.load_entries(*args, **options))
 
-    async def _handle_async(self, *args: object, **options: object) -> None:
+    async def load_entries(self, *args: object, **options: object) -> None:
         slug = options["slug"]
         relative_path = options["path"] or slug
 

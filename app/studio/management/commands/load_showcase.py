@@ -94,7 +94,7 @@ CHURN_ANSWER = """Across the 214 cancellations in October, four reasons cover mo
 The Gantt export is the biggest reason you can fix with the product."""
 
 
-def _source(key: str, number: int, title: str, content: str) -> dict[str, Any]:
+def build_source(key: str, number: int, title: str, content: str) -> dict[str, Any]:
     return {
         "key": key,
         "number": number,
@@ -106,7 +106,7 @@ def _source(key: str, number: int, title: str, content: str) -> dict[str, Any]:
     }
 
 
-def _citation(content: str, quote: str, key: str) -> dict[str, Any]:
+def build_citation(content: str, quote: str, key: str) -> dict[str, Any]:
     start = content.index(quote)
     return {
         "start": start,
@@ -116,7 +116,7 @@ def _citation(content: str, quote: str, key: str) -> dict[str, Any]:
     }
 
 
-def _tool(name: str, arguments: dict[str, Any], result: Any) -> dict[str, Any]:
+def build_tool_call(name: str, arguments: dict[str, Any], result: Any) -> dict[str, Any]:
     call_id = f"fc_{uuid.uuid4().hex}"
     return {
         "id": call_id,
@@ -130,11 +130,11 @@ def _tool(name: str, arguments: dict[str, Any], result: Any) -> dict[str, Any]:
     }
 
 
-def _user(text: str) -> dict[str, Any]:
+def build_user_message(text: str) -> dict[str, Any]:
     return {"role": "user", "content": text}
 
 
-def _assistant(
+def build_assistant_message(
     text: str,
     reasoning: str | None = None,
     tools: list[dict[str, Any]] | None = None,
@@ -153,38 +153,38 @@ def _assistant(
     }
 
 
-def _refund_thread() -> list[dict[str, Any]]:
+def build_refund_thread() -> list[dict[str, Any]]:
     citations = {
         "sources": [
-            _source("billing", 1, "Billing and refunds", POLICY),
-            _source("limits", 2, "Refund approval limits", LIMIT),
+            build_source("billing", 1, "Billing and refunds", POLICY),
+            build_source("limits", 2, "Refund approval limits", LIMIT),
         ],
         "citations": [
-            _citation(REFUND_ANSWER, POLICY, "billing"),
-            _citation(REFUND_ANSWER, LIMIT, "limits"),
+            build_citation(REFUND_ANSWER, POLICY, "billing"),
+            build_citation(REFUND_ANSWER, LIMIT, "limits"),
         ],
     }
-    search = _tool(
+    search = build_tool_call(
         "search_help_center",
         {"query": "refund duplicate charge"},
         "Billing and refunds\nRefund approval limits",
     )
     return [
-        _user(
+        build_user_message(
             "Maya from Brightside Studio says her team was charged twice for March. "
             "Can you check our refund policy and draft a reply?"
         ),
-        _assistant(
+        build_assistant_message(
             REFUND_ANSWER,
             reasoning=(
                 "Look up the refund policy for duplicate charges first, then check "
                 "whether this amount needs a manager before drafting the reply."
             ),
-            tools=[search, _tool("artifact_citations_artifact", {}, citations)],
+            tools=[search, build_tool_call("artifact_citations_artifact", {}, citations)],
             ms=3100,
         ),
-        _user("Great. Can you make the reply a little shorter?"),
-        _assistant(
+        build_user_message("Great. Can you make the reply a little shorter?"),
+        build_assistant_message(
             "Hi Maya, you were charged twice for March, sorry about that. I've refunded "
             "the extra €42.00 to your card; it arrives within 5 business days.",
             ms=900,
@@ -192,7 +192,7 @@ def _refund_thread() -> list[dict[str, Any]]:
     ]
 
 
-def _bug_thread() -> list[dict[str, Any]]:
+def build_bug_thread() -> list[dict[str, Any]]:
     issue = {
         "identifier": "FERN-482",
         "title": "Offline edits on iOS revert after sync",
@@ -201,15 +201,15 @@ def _bug_thread() -> list[dict[str, Any]]:
         "url": "https://linear.app/fernhill/issue/FERN-482",
     }
     return [
-        _user(
+        build_user_message(
             "Three customers say tasks they edit offline on iPhone go back to the old "
             "version after syncing. Can you file this?"
         ),
-        _assistant(
+        build_assistant_message(
             BUG_ANSWER,
             reasoning="Same symptom in three tickets, all iOS. File one issue for Mobile.",
             tools=[
-                _tool(
+                build_tool_call(
                     "linear_create_issue",
                     {"title": issue["title"], "team": "Mobile", "priority": 2},
                     issue,
@@ -221,20 +221,25 @@ def _bug_thread() -> list[dict[str, Any]]:
 
 
 THREADS: list[tuple[str, str, Any, int]] = [
-    ("🧾 Refund for a double charge", "support", _refund_thread, 0),
-    ("🐞 Offline edits revert on iOS", "ops", _bug_thread, 1),
+    ("🧾 Refund for a double charge", "support", build_refund_thread, 0),
+    ("🐞 Offline edits revert on iOS", "ops", build_bug_thread, 1),
     (
         "📊 Churn reasons in October",
         "research",
-        lambda: [_user("Why did customers cancel in October?"), _assistant(CHURN_ANSWER)],
+        lambda: [
+            build_user_message("Why did customers cancel in October?"),
+            build_assistant_message(CHURN_ANSWER),
+        ],
         2,
     ),
     (
         "📝 Release notes for 4.2",
         "release-writer",
         lambda: [
-            _user("Write release notes for 4.2: recurring tasks, faster search, dark mode."),
-            _assistant(
+            build_user_message(
+                "Write release notes for 4.2: recurring tasks, faster search, dark mode."
+            ),
+            build_assistant_message(
                 "**Fernhill 4.2**\n\n- **Recurring tasks.** Set a task to repeat every day, "
                 "week or month.\n- **Faster search.** Results now appear as you type.\n"
                 "- **Dark mode.** Follows your system setting."
@@ -246,8 +251,8 @@ THREADS: list[tuple[str, str, Any, int]] = [
         "📅 On-call rota for next week",
         "ops",
         lambda: [
-            _user("Who is on call next week?"),
-            _assistant(
+            build_user_message("Who is on call next week?"),
+            build_assistant_message(
                 "Priya covers Monday to Wednesday and Tom covers Thursday to Sunday."
             ),
         ],
@@ -257,8 +262,8 @@ THREADS: list[tuple[str, str, Any, int]] = [
         "✉️ Welcome email for new teams",
         "support",
         lambda: [
-            _user("Draft a welcome email for teams that just signed up."),
-            _assistant(
+            build_user_message("Draft a welcome email for teams that just signed up."),
+            build_assistant_message(
                 "**Subject:** Welcome to Fernhill\n\nHi there, your workspace is ready. "
                 "Start by inviting one teammate: teams that plan together in week one "
                 "stick around."
@@ -315,13 +320,18 @@ class Command(BaseCommand):
         if not password:
             raise CommandError("Set SHOWCASE_PASSWORD to the password for the demo login.")
         with transaction.atomic():
-            self._load(password)
+            self.load_showcase(password)
 
-    def _load(self, password: str) -> None:
+    def load_showcase(self, password: str) -> None:
         User = get_user_model()
         user, _ = User.objects.update_or_create(
             email="alex@fernhill.example",
-            defaults={"first_name": "Alex", "last_name": "Rivera", "is_staff": True, "is_superuser": True},
+            defaults={
+                "first_name": "Alex",
+                "last_name": "Rivera",
+                "is_staff": True,
+                "is_superuser": True,
+            },
         )
         user.set_password(password)
         user.save()
@@ -333,8 +343,15 @@ class Command(BaseCommand):
         for data in AGENTS:
             agent, _ = AgentSettings.objects.update_or_create(
                 slug=data["slug"],
-                defaults={"model": MODEL, "agent": BASE, "is_public": True, "active": True,
-                          "suggestion_enabled": True, "title_generation": True, **data},
+                defaults={
+                    "model": MODEL,
+                    "agent": BASE,
+                    "is_public": True,
+                    "active": True,
+                    "suggestion_enabled": True,
+                    "title_generation": True,
+                    **data,
+                },
             )
             agents[data["slug"]] = agent
 
@@ -375,14 +392,20 @@ class Command(BaseCommand):
                 Message.objects.create(thread=thread, result=result, created_at=sent)
             Thread.objects.filter(pk=thread.pk).update(updated_at=at + timedelta(minutes=10))
 
-        WorkflowRun.objects.filter(workflow_key__in=["refund-customer", "weekly-support-digest"]).delete()
+        WorkflowRun.objects.filter(
+            workflow_key__in=["refund-customer", "weekly-support-digest"]
+        ).delete()
         refund, _ = Workflow.objects.update_or_create(
             slug="refund-customer",
             defaults={"name": "refund-customer", "definition": REFUND_FLOW, "created_by": robot},
         )
         Workflow.objects.update_or_create(
             slug="weekly-support-digest",
-            defaults={"name": "weekly-support-digest", "definition": DIGEST_FLOW, "created_by": robot},
+            defaults={
+                "name": "weekly-support-digest",
+                "definition": DIGEST_FLOW,
+                "created_by": robot,
+            },
         )
         run = WorkflowRun.objects.create(
             workflow=refund,
@@ -398,7 +421,13 @@ class Command(BaseCommand):
             heartbeat_at=now - timedelta(minutes=3),
         )
         steps = [
-            ("triage-agent", "completed", "Duplicate charge of €42.00 confirmed for order #1048.", 4, 3),
+            (
+                "triage-agent",
+                "completed",
+                "Duplicate charge of €42.00 confirmed for order #1048.",
+                4,
+                3,
+            ),
             ("send-refund", "waiting", None, 3, None),
             ("notify-customer", "pending", None, None, None),
         ]
@@ -414,4 +443,6 @@ class Command(BaseCommand):
                 completed_at=now - timedelta(minutes=done) if done else None,
             )
 
-        self.stdout.write(self.style.SUCCESS(f"Loaded the Fernhill showcase. Log in as {user.email}."))
+        self.stdout.write(
+            self.style.SUCCESS(f"Loaded the Fernhill showcase. Log in as {user.email}.")
+        )

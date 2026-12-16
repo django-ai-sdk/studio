@@ -4,6 +4,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 from django.core.management.base import BaseCommand
 from django_ai_sdk.utils import resolve_setting
+from huggingface_hub import snapshot_download
+from huggingface_hub.errors import HfHubHTTPError
 
 if TYPE_CHECKING:
     from argparse import ArgumentParser
@@ -20,9 +22,6 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args: object, **options: object) -> None:
-        from huggingface_hub import snapshot_download
-        from huggingface_hub.errors import HfHubHTTPError
-
         models: list[Any] = cast("list[Any]", options.get("models")) or list(
             resolve_setting("HF_PRELOAD_MODELS", [])
         )

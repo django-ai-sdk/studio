@@ -26,13 +26,13 @@ class WebSearchError(Exception):
     wait=wait_exponential_jitter(initial=1, exp_base=2, max=10),
     reraise=True,
 )
-def _search(query: str) -> list[Document]:
+def fetch_search_results(query: str) -> list[Document]:
     return cast("list[Document]", web_search.run(query=query)["documents"])
 
 
 def search_web(query: Annotated[str, "The research query"]) -> list[dict[str, str]]:
     try:
-        docs = _search(query)
+        docs = fetch_search_results(query)
     except Exception as exc:
         logger.warning("search_web failed for %r: %s", query, exc)
         raise WebSearchError("Web search is unavailable.") from exc

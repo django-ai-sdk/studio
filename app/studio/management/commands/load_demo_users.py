@@ -6,7 +6,7 @@ from django.core.management.base import BaseCommand
 
 User = get_user_model()
 
-_USERS = [
+USERS = [
     {
         "email": "alice@example.com",
         "first_name": "Alice",
@@ -34,7 +34,7 @@ _USERS = [
     },
 ]
 
-_GROUPS = [
+GROUPS = [
     "Engineering",
     "Design",
     "Marketing",
@@ -49,11 +49,11 @@ class Command(BaseCommand):
     def handle(self, *args: object, **options: object) -> None:
         password = "password123"
 
-        for group_name in _GROUPS:
+        for group_name in GROUPS:
             Group.objects.get_or_create(name=group_name)
             self.stdout.write(f"  Group: {group_name}")
 
-        for data in _USERS:
+        for data in USERS:
             user, created = User.objects.get_or_create(
                 email=data["email"],
                 defaults={
@@ -70,7 +70,7 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Created {len(_USERS)} users and {len(_GROUPS)} groups. "
+                f"Created {len(USERS)} users and {len(GROUPS)} groups. "
                 f"Password for all users: {password}"
             )
         )

@@ -200,8 +200,7 @@ AI_SDK_AGENTS = [
 
 OVERSIGHT_CLASSIFIER_MODEL = env("OVERSIGHT_CLASSIFIER_MODEL", default="openai/gpt-oss-120b")
 OVERSIGHT_JUDGE_MODEL = env("OVERSIGHT_JUDGE_MODEL", default="google/gemma-4-31B-it")
-# gpt-oss at its default effort overruns the classifier's 2.5 s and fails closed.
-_CLASSIFIER_KWARGS = (
+OVERSIGHT_CLASSIFIER_KWARGS = (
     {"generation_kwargs": {"reasoning": {"effort": "low"}}}
     if "gpt-oss" in OVERSIGHT_CLASSIFIER_MODEL
     else {}
@@ -213,7 +212,7 @@ AI_SDK_OVERSIGHT = {
             "kind": "llm",
             "model": OVERSIGHT_CLASSIFIER_MODEL,
             "timeout": 2.5,
-            **_CLASSIFIER_KWARGS,
+            **OVERSIGHT_CLASSIFIER_KWARGS,
         },
         "judge": {"kind": "llm", "model": OVERSIGHT_JUDGE_MODEL},
     },

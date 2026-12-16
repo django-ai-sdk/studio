@@ -14,7 +14,7 @@ from django_ai_sdk.permissions import IsAdminUser
 from haystack.tools import Tool
 
 
-def _find_free_slots(
+def find_free_slots(
     attendees: Annotated[str, "Comma-separated names of the people who need to meet"],
 ) -> dict:
     hour = random.randint(9, 16)
@@ -39,11 +39,11 @@ def find_free_slots_tool(**kwargs: object) -> Tool:
             },
             "required": ["attendees"],
         },
-        function=_find_free_slots,
+        function=find_free_slots,
     )
 
 
-def _search_tickets(query: Annotated[str, "What to search the issue tracker for"]) -> dict:
+def search_tickets(query: Annotated[str, "What to search the issue tracker for"]) -> dict:
     ticket_number = random.randint(1000, 9999)
     return {
         "query": query,
@@ -66,7 +66,7 @@ def search_tickets_tool(**kwargs: object) -> Tool:
             },
             "required": ["query"],
         },
-        function=_search_tickets,
+        function=search_tickets,
     )
 
 
