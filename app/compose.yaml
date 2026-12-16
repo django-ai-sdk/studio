@@ -25,7 +25,7 @@ services:
         else
           uv venv --allow-existing /venv
           uv export --frozen --no-dev --no-hashes --no-emit-package django-ai-sdk -o /tmp/requirements.txt
-          uv pip install --python /venv --prerelease allow --reinstall-package django-ai-sdk -r /tmp/requirements.txt "django-ai-sdk[qdrant,mcp,files,dbos,durable-streams]"
+          uv pip install --python /venv --prerelease allow --reinstall-package django-ai-sdk -r /tmp/requirements.txt "django-ai-sdk[qdrant,mcp,files,images,dbos,durable-streams]"
         fi
         /venv/bin/python manage.py migrate
         exec /venv/bin/python manage.py runserver 0.0.0.0:8000
