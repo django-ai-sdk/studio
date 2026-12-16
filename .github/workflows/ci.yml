@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       mac: ${{ steps.filter.outputs.mac }}
+      app: ${{ steps.filter.outputs.app }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +30,9 @@ jobs:
           filters: |
             mac:
               - 'mac/**'
+              - '.github/workflows/ci.yml'
+            app:
+              - 'app/**'
               - '.github/workflows/ci.yml'
 
   mac:
@@ -64,3 +68,52 @@ jobs:
           brew install xcodegen
           just ios-build
 
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: studio/app
+    env:
+      SECRET_KEY: ci-only-not-secret
+      DEBUG: 'False'
+    steps:
+      - name: Check out Studio
+        uses: actions/checkout@v4
+        with:
+          path: studio
+
+      - name: Check out SDK dev
+        uses: actions/checkout@v4
+        with:
+          repository: django-ai-sdk/django-ai-sdk
+          ref: dev
+          path: sdk
+
+      - name: Keep the SQLite database in the runner temp dir
+        run: echo "SQLITE_PATH=$RUNNER_TEMP/studio.sqlite3" >> "$GITHUB_ENV"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: studio/app/uv.lock
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Lint
+        run: uv run --no-sync ruff check config studio users manage.py
+
+      - name: Check formatting
+        run: uv run --no-sync ruff format --check config studio users manage.py
+
+      - name: Django system checks
+        run: uv run --no-sync python manage.py check
+
+      - name: Check for missing migrations
+        run: uv run --no-sync python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        run: uv run --no-sync pytest -q
