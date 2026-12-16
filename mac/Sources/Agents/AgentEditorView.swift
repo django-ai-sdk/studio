@@ -14,6 +14,8 @@ struct AgentEditorView: View {
     @State private var modelName = ""
     @State private var instructions = ""
     @State private var tools: Set<String> = []
+    @State private var requiredTools: Set<String> = []
+    @State private var subagents: [Subagent] = []
     @State private var integrations: Set<String> = []
     @State private var memories: Set<String> = []
     @State private var suggestions = false
@@ -29,14 +31,15 @@ struct AgentEditorView: View {
 
     private struct Snapshot: Equatable {
         var name, slug, base, model, instructions, maxHistory: String
-        var tools, integrations, memories: Set<String>
+        var tools, requiredTools, integrations, memories: Set<String>
+        var subagents: [Subagent]
         var suggestions, titles, fileUpload, vision, active: Bool
     }
 
     private var snapshot: Snapshot {
         Snapshot(name: name, slug: slug, base: base, model: modelName, instructions: instructions, maxHistory: maxHistory,
-                 tools: tools, integrations: integrations, memories: memories, suggestions: suggestions,
-                 titles: titles, fileUpload: fileUpload, vision: vision, active: active)
+                 tools: tools, requiredTools: requiredTools, integrations: integrations, memories: memories,
+                 subagents: subagents, suggestions: suggestions, titles: titles, fileUpload: fileUpload, vision: vision, active: active)
     }
 
     private var isDirty: Bool { initial.map { $0 != snapshot } ?? false }
@@ -45,6 +48,21 @@ struct AgentEditorView: View {
     private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var historyValue: Int? { Int(maxHistory.trimmingCharacters(in: .whitespaces)) }
     private var historyValid: Bool { maxHistory.trimmingCharacters(in: .whitespaces).isEmpty || (historyValue ?? -1) >= 0 }
+
+    private var subagentsValid: Bool { subagents.allSatisfy { ($0.max_tool_calls ?? 1) >= 1 } }
+
+    private var subagentCandidates: [(id: String, name: String)] {
+        var seen = Set(subagents.map(\.agent))
+        if let agent { seen.formUnion([agent.id, agent.slug]) }
+        var rows: [(id: String, name: String)] = []
+        for item in app.agents where seen.insert(item.id).inserted {
+            rows.append((item.id, item.name ?? item.id))
+        }
+        for item in model.runtime.values where seen.insert(item.id).inserted {
+            rows.append((item.id, item.name))
+        }
+        return rows.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
 
     private var modelSuggestions: [String] {
         Array(Set(app.agents.compactMap(\.model) + model.runtime.values.map(\.model))).filter { !$0.isEmpty }.sorted()
@@ -114,6 +132,55 @@ struct AgentEditorView: View {
                     }
                 }
 
+                if !tools.isEmpty {
+                    Section {
+                        ForEach(tools.sorted(), id: \.self) { key in
+                            Toggle(isOn: member(key, of: $requiredTools)) {
+                                Text(key).font(.body.monospaced())
+                            }
+                        }
+                    } header: {
+                        Text("Required Tools")
+                    } footer: {
+                        Text("The agent calls these tools before it answers.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Section {
+                    ForEach($subagents) { $subagent in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(model.agentName(subagent.agent, listed: app.agents)).font(.headline)
+                                Spacer()
+                                Button("Remove", systemImage: "minus.circle") {
+                                    subagents.removeAll { $0.agent == subagent.agent }
+                                }
+                                .labelStyle(.iconOnly)
+                                .buttonStyle(.borderless)
+                                .help("Remove subagent")
+                            }
+                            TextField("When to use", text: $subagent.description, prompt: Text("Use this agent when…"), axis: .vertical)
+                            TextField("Max tool calls", value: $subagent.max_tool_calls, format: .number, prompt: Text("No limit"))
+                            if let limit = subagent.max_tool_calls, limit < 1 {
+                                Text("Enter 1 or more, or leave empty for no limit.").font(.caption).foregroundStyle(.red)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    Menu("Add Subagent", systemImage: "plus") {
+                        ForEach(subagentCandidates, id: \.id) { candidate in
+                            Button(candidate.name) { subagents.append(Subagent(agent: candidate.id)) }
+                        }
+                    }
+                    .disabled(subagentCandidates.isEmpty)
+                } header: {
+                    Text("Subagents")
+                } footer: {
+                    Text("The agent can hand a task to these agents. Say when to use each one.")
+                        .foregroundStyle(.secondary)
+                }
+
                 if !model.integrations.isEmpty {
                     Section("Integrations") {
                         ForEach(model.integrations) { integration in
@@ -168,7 +235,7 @@ struct AgentEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isEdit ? "Save" : "Create") { Task { await save() } }
-                        .disabled(trimmedName.isEmpty || !historyValid || saving)
+                        .disabled(trimmedName.isEmpty || !historyValid || !subagentsValid || saving)
                 }
             }
             .disabled(saving)
@@ -197,6 +264,8 @@ struct AgentEditorView: View {
         modelName = agent.model
         instructions = agent.system_prompt
         tools = Set(agent.tools)
+        requiredTools = Set(agent.required_tools ?? [])
+        subagents = agent.subagents ?? []
         integrations = Set(agent.integrations)
         memories = Set(agent.memories)
         suggestions = agent.suggestion_enabled
@@ -222,6 +291,11 @@ struct AgentEditorView: View {
             "file_upload": fileUpload,
             "vision": vision,
             "max_history": historyValue.map { $0 as Any } ?? NSNull(),
+            "required_tools": requiredTools.intersection(tools).sorted(),
+            "subagents": subagents.map { subagent -> [String: Any] in
+                ["agent": subagent.agent, "description": subagent.description,
+                 "max_tool_calls": subagent.max_tool_calls.map { $0 as Any } ?? NSNull()]
+            },
         ]
         let m = modelName.trimmingCharacters(in: .whitespaces)
         if !m.isEmpty { body["model"] = m }

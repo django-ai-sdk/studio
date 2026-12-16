@@ -40,6 +40,16 @@ final class AgentsModel {
         self.integrations = integrations ?? []
         self.memories = memories ?? []
     }
+
+    func reloadIntegrations(_ api: API) async {
+        if let integrations = try? await api.integrations() { self.integrations = integrations }
+    }
+
+    func agentName(_ id: String, listed: [Agent]) -> String {
+        listed.first { $0.id == id }?.name
+            ?? runtime.values.first { $0.id == id || $0.slug == id }?.name
+            ?? id
+    }
 }
 
 struct CapabilityBadges: View {
