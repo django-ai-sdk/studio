@@ -103,10 +103,7 @@ class StudioPolicy(Policy):
         "Checks every question, tool call and answer for prompt injection, "
         "secrets, personal data and legal risk."
     )
-    # Rules that set no mode of their own, the security pack's included, are enforced.
     rule_mode = "enforce"
-    # The security pack's secrets lenses, with Dutch added to their tables. The names
-    # stay, so the pack's rules below read them as they are.
     lenses = [
         injection_question,
         SecurityPack.lens("secrets_question", patterns=SECRET_PATTERNS_EN_NL),

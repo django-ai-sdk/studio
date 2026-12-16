@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from asgiref.sync import sync_to_async
@@ -27,8 +27,7 @@ router = Router()
 MAX_ACTIVITY_DAYS = 90
 
 
-def _jsonable(value: Any) -> Any:
-    """Lazy translations and enums as plain strings."""
+def to_plain_json(value: Any) -> Any:
     return json.loads(json.dumps(value, default=str))
 
 
@@ -90,8 +89,7 @@ class ActivitySchema(Schema):
     rules: dict[str, dict[str, int]]
 
 
-def _agents() -> list[Any]:
-    """Every registered agent, then every active runtime agent."""
+def list_agents() -> list[Any]:
     configs = AgentSettings.objects.filter(active=True).order_by("name")
     return [
         *registry.all().values(),
@@ -99,8 +97,7 @@ def _agents() -> list[Any]:
     ]
 
 
-async def _agent_policy(agent: Any) -> str:
-    """The policy the agent's turns run under; "" when unguarded or its hook fails."""
+async def get_agent_policy(agent: Any) -> str:
     try:
         return await declared_policy(agent)
     except Exception:
@@ -117,8 +114,8 @@ async def list_oversight_agents(request: HttpRequest) -> Any:
     """Each agent with the policy its turns run under."""
     await OversightAccess.has_perms(request.user, METRICS)
     out = []
-    for agent in await sync_to_async(_agents)():
-        policy = await _agent_policy(agent)
+    for agent in await sync_to_async(list_agents)():
+        policy = await get_agent_policy(agent)
         out.append(
             AgentSchema(
                 id=agent_key(agent),
@@ -149,25 +146,24 @@ async def get_oversight_message_turn(request: HttpRequest, message_id: str) -> A
     return MessageTurnSchema(turn_id=str(turn_id))
 
 
-def _judge_name(spec: Any) -> str:
-    """The SDK's label for a judge, except that a function shows its own name."""
+def get_judge_name(spec: Any) -> str:
     if is_function_judge(spec):
         return getattr(spec, "__name__", type(spec).__name__)
     return judge_label(spec)
 
 
-def _lens(lens: Any) -> LensSchema:
+def get_lens_schema(lens: Any) -> LensSchema:
     return LensSchema(
         name=lens.name,
         label=str(lens.display_name),
         question=str(lens.question),
         kind=lens.answer.kind,
-        answerers=[_judge_name(spec) for spec in lens.judges],
-        detail=_jsonable(lens.describe()),
+        answerers=[get_judge_name(spec) for spec in lens.judges],
+        detail=to_plain_json(lens.describe()),
     )
 
 
-def _rule(rule: Any) -> RuleSchema:
+def get_rule_schema(rule: Any) -> RuleSchema:
     return RuleSchema(
         name=rule.name,
         description=str(rule.description),
@@ -176,8 +172,8 @@ def _rule(rule: Any) -> RuleSchema:
         actions=[action.kind for action in rule.then],
         lenses=sorted(rule.lenses()),
         notice=str(rule.notice),
-        when=_jsonable(rule.when.to_dict()),
-        then=_jsonable([action.to_dict() for action in rule.then]),
+        when=to_plain_json(rule.when.to_dict()),
+        then=to_plain_json([action.to_dict() for action in rule.then]),
         message="; ".join(
             str(action.message) for action in rule.then if getattr(action, "message", "")
         ),
@@ -227,8 +223,8 @@ async def get_oversight_policy(request: HttpRequest, name: str) -> Any:
         stages.append(
             StageSchema(
                 stage=str(stage),
-                lenses=[_lens(lens) for lens in lenses],
-                rules=[_rule(rule) for rule in rules],
+                lenses=[get_lens_schema(lens) for lens in lenses],
+                rules=[get_rule_schema(rule) for rule in rules],
             )
         )
     return PolicySchema(
@@ -239,8 +235,7 @@ async def get_oversight_policy(request: HttpRequest, name: str) -> Any:
     )
 
 
-def _found(value: Any) -> bool:
-    """A lens found something when it says yes, names something or scores low."""
+def is_finding(value: Any) -> bool:
     if value is True:
         return True
     if isinstance(value, list):
@@ -248,6 +243,38 @@ def _found(value: Any) -> bool:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return value < 0.5
     return False
+
+
+def collect_activity(user: Any, name: str, since: datetime) -> ActivitySchema:
+    turns = OversightAccess.has_queryset_perms(
+        user, METRICS, queryset=Turn.objects.filter(policy=name, created_at__gte=since)
+    )
+    answers = LensAnswer.objects.filter(turn__in=turns)
+    stages = {
+        row["stage"]: {"answers": row["answers"], "turns": row["turns"]}
+        for row in answers.values("stage").annotate(
+            answers=Count("id"), turns=Count("turn", distinct=True)
+        )
+    }
+    lenses: dict[str, dict[str, int]] = {}
+    for lens, value, error in answers.values_list("lens", "value", "error"):
+        entry = lenses.setdefault(lens, {"answers": 0, "found": 0, "errors": 0})
+        entry["answers"] += 1
+        entry["errors"] += bool(error)
+        entry["found"] += not error and is_finding(value)
+    rules = {
+        row["rule"]: {"matches": row["matches"], "acted": row["acted"]}
+        for row in RuleMatch.objects.filter(turn__in=turns)
+        .values("rule")
+        .annotate(matches=Count("id"), acted=Count("id", filter=Q(acted=True)))
+    }
+    return ActivitySchema(
+        since=since.isoformat(),
+        turns=turns.count(),
+        stages=stages,
+        lenses=lenses,
+        rules=rules,
+    )
 
 
 @router.get(
@@ -261,36 +288,4 @@ async def get_oversight_policy_activity(request: HttpRequest, name: str, days: i
     await OversightAccess.has_perms(request.user, METRICS)
     since = timezone.now() - timedelta(days=max(1, min(days, MAX_ACTIVITY_DAYS)))
 
-    def collect() -> ActivitySchema:
-        turns = OversightAccess.has_queryset_perms(
-            request.user, METRICS, queryset=Turn.objects.filter(policy=name, created_at__gte=since)
-        )
-        answers = LensAnswer.objects.filter(turn__in=turns)
-        stages = {
-            row["stage"]: {"answers": row["answers"], "turns": row["turns"]}
-            for row in answers.values("stage").annotate(
-                answers=Count("id"), turns=Count("turn", distinct=True)
-            )
-        }
-        lenses: dict[str, dict[str, int]] = {}
-        # ponytail: found is judged in Python over the window; aggregate in SQL if it grows
-        for lens, value, error in answers.values_list("lens", "value", "error"):
-            entry = lenses.setdefault(lens, {"answers": 0, "found": 0, "errors": 0})
-            entry["answers"] += 1
-            entry["errors"] += bool(error)
-            entry["found"] += not error and _found(value)
-        rules = {
-            row["rule"]: {"matches": row["matches"], "acted": row["acted"]}
-            for row in RuleMatch.objects.filter(turn__in=turns)
-            .values("rule")
-            .annotate(matches=Count("id"), acted=Count("id", filter=Q(acted=True)))
-        }
-        return ActivitySchema(
-            since=since.isoformat(),
-            turns=turns.count(),
-            stages=stages,
-            lenses=lenses,
-            rules=rules,
-        )
-
-    return await sync_to_async(collect)()
+    return await sync_to_async(collect_activity)(request.user, name, since)

@@ -26,7 +26,6 @@ def turn(text: str) -> TurnContext:
 
 
 async def answer(lens: Any, text: str) -> Answer | None:
-    """The first judge's answer: the patterns, which decide without a model when they hit."""
     return await ask_judge(lens.judges[0], lens, turn(text))
 
 
@@ -131,7 +130,6 @@ async def test_the_dutch_kinds_are_off_until_a_lens_names_them() -> None:
 
 
 def test_a_stored_definition_may_name_a_dutch_kind() -> None:
-    # The v2 JSON shape (plan section 9): a lens dict is the constructor's keywords.
     lens = lens_from_dict({"preset": "pii", "name": "p", "kinds": ["bsn"]})
     assert lens.judges[0].labels() == ["bsn"]
 
