@@ -14,6 +14,8 @@ tests/
 
 From the repository root, with [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
 Create `app/.env` with `OPENAI_API_KEY` / `OPENAI_API_URL` (and `DEBUG=True` for dev).
+Set `IMAGE_MODEL` to give runtime agents the `generate_image` tool; `IMAGE_API_KEY` /
+`IMAGE_API_URL` default to the OpenAI ones, and `IMAGE_DAILY_LIMIT` / `IMAGE_TIMEOUT` are optional.
 
 ```bash
 just app::reset            # installs the SDK from ../../sdk (editable), fresh SQLite db + demo data

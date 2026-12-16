@@ -138,6 +138,14 @@ OPENAI_API_URL = env("OPENAI_API_URL", default=None)
 
 AI_SDK_DEFAULT_MODEL = env("AI_SDK_DEFAULT_MODEL", default="openai/gpt-oss-120b")
 
+AI_SDK_IMAGE_MODEL = env("IMAGE_MODEL", default="")
+AI_SDK_IMAGE_API_KEY = env("IMAGE_API_KEY", default=None)
+AI_SDK_IMAGE_API_URL = env("IMAGE_API_URL", default=None)
+AI_SDK_IMAGES = {
+    **({"DAILY_LIMIT": env.int("IMAGE_DAILY_LIMIT")} if "IMAGE_DAILY_LIMIT" in env else {}),
+    **({"TIMEOUT": env.float("IMAGE_TIMEOUT")} if "IMAGE_TIMEOUT" in env else {}),
+}
+
 AI_SDK_EMBEDDINGS_MODEL = env("AI_SDK_EMBEDDINGS_MODEL", default=None)
 AI_SDK_EMBEDDINGS_DIM = env.int("AI_SDK_EMBEDDINGS_DIM", default=384)
 
@@ -245,6 +253,7 @@ AI_SDK_RUNTIME_AGENT_TOOLS = {
     "get_today": "studio.tools.get_today",
     "get_memory_files": "studio.tools.get_memory_files",
     "get_memory_file": "studio.tools.get_memory_file",
+    "generate_image": "django_ai_sdk.artifacts.images.generate_image_tool",
 }
 
 AI_SDK_WORKFLOWS = {
@@ -268,6 +277,7 @@ AI_SDK_VISION_MODEL = env("AI_SDK_VISION_MODEL", default=None)
 AI_SDK_VISION_AGENT = "studio.agents.vision.VisionAgent" if AI_SDK_VISION_MODEL else None
 
 AI_SDK_THREAD_FILE_URL = "api-1.0.0:download_thread_file"
+AI_SDK_ARTIFACT_FILE_URL = "api-1.0.0:ai-sdk-thread-artifact-file"
 
 AI_SDK_ALLOWED_FILES = {
     **AI_SDK_ALLOWED_FILES,
