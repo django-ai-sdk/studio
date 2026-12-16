@@ -43,7 +43,7 @@ class ThreadMessageListener(RunListener):
         if ctx.user is None or ctx.user.is_anonymous:
             return
 
-        content = payload_text(payload)
+        content = format_payload(payload)
         source = ctx.workflow or f"workflow:{ctx.run_id}"
         thread_id = await ThreadService.create_thread(
             agent_id,
@@ -76,7 +76,7 @@ async def retitle_thread(thread_id: str, content: str, agent_id: str, ctx: Workf
         await ThreadService.update_thread(thread_id, title=title, user=ctx.user)
 
 
-def payload_text(payload: Any) -> str:
+def format_payload(payload: Any) -> str:
     if isinstance(payload, str):
         return payload
     return json.dumps(payload, default=str, indent=2)
