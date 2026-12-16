@@ -12,6 +12,9 @@ struct AgentDetailView: View {
     @State private var deleteError: String?
     @State private var editing = false
     @State private var confirmDelete = false
+    @State private var changingIntegration: String?
+    @State private var integrationError: String?
+    @State private var integrationToDisconnect: IntegrationOption?
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var compact: Bool { sizeClass == .compact }
@@ -87,6 +90,15 @@ struct AgentDetailView: View {
             }
         }
         .task(id: agentID) { await load() }
+        .errorAlert("Couldn’t Change Connection", error: $integrationError)
+        .confirmationDialog("Disconnect \(integrationToDisconnect?.label ?? "")?",
+                            isPresented: Binding(get: { integrationToDisconnect != nil },
+                                                 set: { if !$0 { integrationToDisconnect = nil } }),
+                            presenting: integrationToDisconnect) { option in
+            Button("Disconnect", role: .destructive) { Task { await disconnect(option.name) } }
+        } message: { option in
+            Text("This agent can’t use \(option.label) for you until you connect it again in the browser.")
+        }
         .sheet(isPresented: $editing) {
             if let runtime {
                 AgentEditorView(agent: runtime) { _ in Task { await load() } }
@@ -177,11 +189,33 @@ struct AgentDetailView: View {
                             Text(integration.status.capitalized)
                                 .font(.caption)
                                 .foregroundStyle(integration.status == "active" ? .green : .orange)
+                            connectionMenu(integration.server_name)
                         }
                     }
                 }
             } else if error == nil {
                 ProgressView().controlSize(.small)
+            }
+        }
+    }
+
+    @ViewBuilder private func connectionMenu(_ name: String) -> some View {
+        if let option = model.integrations.first(where: { $0.name == name }),
+           option.supports_connect == true, option.connected == true {
+            if changingIntegration == name {
+                ProgressView().controlSize(.small)
+            } else {
+                Menu("Connection", systemImage: "ellipsis.circle") {
+                    Button("Reconnect", systemImage: "arrow.clockwise") { Task { await reconnect(name) } }
+                    Button("Disconnect…", systemImage: "xmark.circle", role: .destructive) { integrationToDisconnect = option }
+                }
+                .labelStyle(.iconOnly)
+                #if os(macOS)
+                .menuStyle(.borderlessButton)
+                #endif
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Manage your connection to \(option.label)")
             }
         }
     }
@@ -197,6 +231,17 @@ struct AgentDetailView: View {
             LabeledContent("Automatic titles", value: agent.title_generation ? "On" : "Off")
             LabeledContent("Message history", value: agent.max_history.map { "\($0) messages" } ?? "All")
             LabeledContent("Status", value: agent.active ? "Active" : "Inactive")
+            if let required = agent.required_tools, !required.isEmpty {
+                LabeledContent("Required tools", value: required.joined(separator: ", "))
+            }
+            ForEach(agent.subagents ?? []) { subagent in
+                LabeledContent {
+                    Text(subagent.max_tool_calls.map { "Up to \($0) tool calls" } ?? "No tool call limit")
+                } label: {
+                    Text("Subagent: \(model.agentName(subagent.agent, listed: app.agents))")
+                    if !subagent.description.isEmpty { Text(subagent.description) }
+                }
+            }
         }
     }
 
@@ -213,7 +258,30 @@ struct AgentDetailView: View {
             guard !Task.isCancelled, id == agentID else { return }
             self.error = error.localizedDescription
         }
-        if model.bases.isEmpty, runtime != nil { await model.loadOptions(app.api) }
+        if model.bases.isEmpty, runtime != nil {
+            await model.loadOptions(app.api)
+        } else {
+            await model.reloadIntegrations(app.api)
+        }
+    }
+
+    private func reconnect(_ name: String) async {
+        await changeConnection(name) { try await app.api.reconnectIntegration(name) }
+    }
+
+    private func disconnect(_ name: String) async {
+        await changeConnection(name) { try await app.api.disconnectIntegration(name) }
+    }
+
+    private func changeConnection(_ name: String, _ change: () async throws -> Void) async {
+        changingIntegration = name
+        defer { changingIntegration = nil }
+        do {
+            try await change()
+            await load()
+        } catch {
+            integrationError = error.localizedDescription
+        }
     }
 
     private func delete() async {
