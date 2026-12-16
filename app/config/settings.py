@@ -256,10 +256,22 @@ AI_SDK_RUNTIME_AGENT_TOOLS = {
     "generate_image": "django_ai_sdk.artifacts.images.generate_image_tool",
 }
 
+DECISIONS_MODEL = env("DECISIONS_MODEL", default=None)
+DECISIONS_API_URL = env("DECISIONS_API_URL", default=None)
+DECISIONS_API_KEY = env("DECISIONS_API_KEY", default=None)
+
 AI_SDK_WORKFLOWS = {
     "STEPS": {
         "gather_thread": "studio.agents.steps.GatherStep",
         "thread_digest": "studio.agents.steps.DigestStep",
+        **(
+            {
+                "decide": "studio.agents.steps.DecideStep",
+                "continue_if": "studio.agents.steps.ContinueIfStep",
+            }
+            if DECISIONS_MODEL
+            else {}
+        ),
     },
     "LISTENERS": {
         "console_log": "studio.agents.listeners.ConsoleLogListener",
