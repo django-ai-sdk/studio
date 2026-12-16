@@ -254,7 +254,6 @@ AI_SDK_WORKFLOWS = {
 
 AI_SDK_PERMISSIONS = {
     "memory": ["studio.permissions.AllowAnonymousMemoryPermission"],
-    "thread": ["studio.permissions.DemoThreadPermission"],
     "oversight": ["studio.permissions.StudioOversightPermission"],
     "workflow": ["studio.permissions.StudioWorkflowPermission"],
 }

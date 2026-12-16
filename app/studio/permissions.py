@@ -6,38 +6,21 @@ from django_ai_sdk.oversight.permissions import OversightDefaultPermission
 from django_ai_sdk.permissions import (
     BasePermission,
     Operation,
-    ThreadDefaultPermission,
     WorkflowDefaultPermission,
 )
+from django_ai_sdk.utils import is_signed_in
 
 if TYPE_CHECKING:
     from django.contrib.auth.base_user import AbstractBaseUser
     from django.contrib.auth.models import AnonymousUser
     from django.db.models import QuerySet
     from django_ai_sdk.memories.models import Memory
-    from django_ai_sdk.storage.schemas import ThreadInfo
     from django_ai_sdk.types import UserType
 
 
-class DemoThreadPermission(ThreadDefaultPermission):
-    async def has_object_permission(
-        self,
-        user: UserType,
-        operation: Operation,
-        obj: ThreadInfo,
-        **kwargs: Any,
-    ) -> bool:
-        if user is None or not user.is_authenticated:
-            return False
-
-        return obj.user_id is not None and str(obj.user_id) == str(getattr(user, "pk", ""))
-
-
 def is_overseer(user: UserType) -> bool:
-    return bool(
-        user
-        and user.is_authenticated
-        and (getattr(user, "is_staff", False) or getattr(user, "is_superuser", False))
+    return is_signed_in(user) and bool(
+        getattr(user, "is_staff", False) or getattr(user, "is_superuser", False)
     )
 
 
@@ -49,8 +32,6 @@ class StudioOversightPermission(OversightDefaultPermission):
 
 
 class StudioWorkflowPermission(WorkflowDefaultPermission):
-    """Lets an approver decide on their own run. Demo only: drops the SDK's four-eyes rule."""
-
     async def has_object_permission(
         self,
         user: UserType,
@@ -93,7 +74,7 @@ class AllowAnonymousMemoryPermission(BasePermission):
     async def has_permission(
         self, user: AbstractBaseUser | AnonymousUser | None, operation: Operation, **kwargs: Any
     ) -> bool:
-        if user is None or not user.is_authenticated:
+        if not is_signed_in(user):
             return operation in self.READ
         return True
 
@@ -104,7 +85,7 @@ class AllowAnonymousMemoryPermission(BasePermission):
         obj: Memory,
         **kwargs: Any,
     ) -> bool:
-        if user is None or not user.is_authenticated:
+        if not is_signed_in(user):
             return operation in self.READ and obj.is_public
 
         ownership = await obj.memory_users.filter(user=user).afirst()
@@ -121,9 +102,7 @@ class AllowAnonymousMemoryPermission(BasePermission):
         operation: Operation,
         queryset: QuerySet,
     ) -> QuerySet:
-        is_authenticated = user is not None and getattr(user, "is_authenticated", False)
-
-        if not is_authenticated:
+        if not is_signed_in(user):
             return queryset.filter(is_public=True) if operation in self.READ else queryset.none()
         if operation in self.READ:
             return queryset.filter(is_public=True) | queryset.filter(memory_users__user=user)
