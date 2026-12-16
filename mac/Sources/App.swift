@@ -33,8 +33,16 @@ struct StudioApp: App {
         }
         #if os(macOS)
         Settings {
-            SettingsView()
-                .environment(store)
+            TabView {
+                Tab("General", systemImage: "gearshape") {
+                    SettingsView()
+                }
+                Tab("MCP Servers", systemImage: "server.rack") {
+                    McpServersView()
+                        .frame(width: 560, height: 420)
+                }
+            }
+            .environment(store)
                 .studioTheme()
         }
         #endif
@@ -410,6 +418,7 @@ struct MainView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var compactColumn: NavigationSplitViewColumn = .sidebar
+    @State private var showsMcpServers = false
     #endif
 
     var body: some View {
@@ -497,6 +506,7 @@ struct MainView: View {
                         Menu("Account", systemImage: "person.crop.circle") {
                             if let account = store.account, !account.isEmpty { Text(account) }
                             Text(store.serverLabel)
+                            Button("MCP Servers", systemImage: "server.rack") { showsMcpServers = true }
                             Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                                 Task { await store.logout() }
                             }
@@ -508,6 +518,18 @@ struct MainView: View {
                 }
         } detail: {
             detail
+        }
+        .sheet(isPresented: $showsMcpServers) {
+            NavigationStack {
+                McpServersView()
+                    .navigationTitle("MCP Servers")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") { showsMcpServers = false }
+                        }
+                    }
+            }
         }
         .onAppear {
             if sizeClass == .compact && store.route == .newChat && store.chat.threadID == nil { store.route = nil }

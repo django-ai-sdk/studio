@@ -93,6 +93,8 @@ struct IntegrationOption: Decodable, Hashable, Identifiable {
     let kind: String?
     let connected: Bool?
     var supports_connect: Bool? = nil
+    var status: String? = nil
+    var detail: String? = nil
     var id: String { name }
 }
 
@@ -151,7 +153,7 @@ struct GroupOption: Decodable, Hashable, Identifiable {
 }
 
 extension API {
-    private func ok(_ method: String, _ path: String, body: Any? = nil) async throws {
+    func ok(_ method: String, _ path: String, body: Any? = nil) async throws {
         let (data, status) = try await send(method, path, body: body)
         guard (200..<300).contains(status) else { throw Self.error(data, status) }
     }
