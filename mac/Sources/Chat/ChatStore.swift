@@ -74,6 +74,18 @@ final class ChatStore {
         }
     }
 
+    func refresh() async {
+        guard let id = threadID, !streaming, !loading else { return }
+        if detached {
+            continueReply()
+            return
+        }
+        let session = session
+        guard let detail = try? await api.threadDetail(id), self.session == session, !streaming else { return }
+        messages = detail.messages
+        if detail.running { followRunningTurn(id) }
+    }
+
     func retry() async {
         guard let id = failedThreadID, id == threadID else { return }
         await open(id)
