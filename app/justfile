@@ -38,5 +38,11 @@ up sdk="../../sdk":
     fi
     SDK_PATH="$(cd "{{sdk}}" && pwd)" exec docker compose -f compose.yaml -f compose.sdk.yaml up
 
+[doc("Private https URL on your tailnet that stays the same: https://studio.<tailnet>.ts.net (TS_AUTHKEY in studio/.env the first time)")]
+tunnel:
+    docker compose --profile tunnel up -d --no-deps tunnel
+    @until docker compose exec tunnel tailscale status --json 2>/dev/null | grep -q '"Online": true'; do sleep 1; done
+    @echo "https://$(docker compose exec tunnel tailscale status --json | sed -n 's/.*"DNSName": "\([^"]*\)\.".*/\1/p' | head -1)"
+
 down:
-    docker compose down
+    docker compose --profile tunnel down

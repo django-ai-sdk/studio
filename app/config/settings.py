@@ -15,7 +15,10 @@ SECRET_KEY = env(
     "SECRET_KEY", default="django-insecure-bu5o)x@7lydjdtfn92=mtwc4sobt=7(*-l)pc_s@-pqqnj97(2"
 )
 DEBUG = env("DEBUG")
-ALLOWED_HOSTS: list[str] = []
+ALLOWED_HOSTS: list[str] = env.list(
+    "ALLOWED_HOSTS",
+    default=["localhost", "127.0.0.1", "[::1]", ".ts.net", "web"] if DEBUG else [],
+)
 
 if DEBUG:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

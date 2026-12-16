@@ -42,6 +42,25 @@ services:
     depends_on:
       web: {condition: service_healthy}
 
+  tunnel:
+    image: tailscale/tailscale:v1.104.7
+    profiles: [tunnel]
+    hostname: studio
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      TS_HOSTNAME: studio
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    volumes:
+      - tunnel-state:/var/lib/tailscale
+      - ./tunnel/serve.json:/config/serve.json:ro
+    depends_on:
+      web: {condition: service_healthy}
+
 volumes:
   venv:
   uv-cache:
+  tunnel-state:
