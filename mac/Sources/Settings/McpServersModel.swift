@@ -8,6 +8,13 @@ final class McpServersModel {
     var loaded = false
     var error: String?
 
+    var builtInIntegrations: [IntegrationOption] {
+        let serverNames = Set(servers.map(\.name))
+        return integrations.values
+            .filter { !serverNames.contains($0.name) && $0.kind != "webhook" }
+            .sorted { $0.label.localizedCaseInsensitiveCompare($1.label) == .orderedAscending }
+    }
+
     func reload(_ api: API) async {
         do {
             async let s = api.mcpServers()
