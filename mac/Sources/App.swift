@@ -63,6 +63,12 @@ struct StudioCommands: Commands {
             Button("Stop Generating") { store.chat.stop() }
                 .keyboardShortcut(".")
                 .disabled(!store.chat.streaming)
+            Button("Continue Answer") { store.chat.continueReply() }
+                .keyboardShortcut(.return, modifiers: [.command, .shift])
+                .disabled(!store.chat.detached)
+            Button("Cancel Answer") { store.chat.cancelReply() }
+                .keyboardShortcut(".", modifiers: [.command, .option])
+                .disabled(!store.chat.canCancelReply)
             Divider()
             Button("Rename…") { if let threadID { store.beginRename(threadID) } }
                 .disabled(threadID == nil)
@@ -215,6 +221,7 @@ final class AppStore {
 
 struct RootView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -225,6 +232,9 @@ struct RootView: View {
             }
         }
         .task { await store.bootstrap() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await store.chat.refresh() } }
+        }
     }
 }
 

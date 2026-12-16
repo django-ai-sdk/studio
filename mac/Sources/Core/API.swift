@@ -100,21 +100,33 @@ final class API: Sendable {
         return APIError(message: first ?? obj?["detail"] as? String ?? obj?["message"] as? String ?? "HTTP \(status)")
     }
 
-    func stream(_ path: String, body: Any, onEvent: @MainActor @Sendable (JSON) throws -> Void) async throws {
-        let (bytes, response) = try await session.bytes(for: request("POST", path, body: body))
+    typealias StreamHandler = @MainActor @Sendable (JSON, Int?) throws -> Void
+
+    @discardableResult
+    func stream(_ urlRequest: URLRequest, onEvent: StreamHandler) async throws -> Bool {
+        let (bytes, response) = try await session.bytes(for: urlRequest)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 204 { return false }
         guard status == 200 else {
             var data = Data()
             for try await byte in bytes { data.append(byte) }
             throw Self.error(data, status)
         }
+        var eventID: Int?
         for try await line in bytes.lines {
+            if line.hasPrefix("id: ") {
+                eventID = Int(line.dropFirst(4))
+                continue
+            }
             guard line.hasPrefix("data: ") else { continue }
             let payload = line.dropFirst(6)
+            let id = eventID
+            eventID = nil
             if payload == "[DONE]" { break }
             guard let event = try? JSONDecoder().decode(JSON.self, from: Data(payload.utf8)) else { continue }
-            try await onEvent(event)
+            try await onEvent(event, id)
         }
+        return true
     }
 
     private let auth = "/_allauth/browser/v1"
@@ -156,11 +168,17 @@ final class API: Sendable {
     }
 
     func history(thread: String) async throws -> [ChatMessage] {
-        struct R: Decodable { let messages: [JSON] }
-        return try await json(R.self, "GET", "/api/threads/\(thread)/").messages.map {
+        try await threadDetail(thread).messages
+    }
+
+    func threadDetail(_ thread: String) async throws -> (messages: [ChatMessage], running: Bool) {
+        struct R: Decodable { let messages: [JSON]; let thread: JSON? }
+        let detail = try await json(R.self, "GET", "/api/threads/\(thread)/")
+        let messages = detail.messages.map {
             ChatMessage(id: $0["id"]?.string ?? UUID().uuidString, role: $0["role"]?.string ?? "assistant",
                         parts: $0["parts"]?.array ?? [], meta: $0)
         }
+        return (messages, detail.thread?["metadata"]?["active_stream_id"]?.string != nil)
     }
 
     func createThread(agent: String?) async throws -> String {
@@ -177,13 +195,22 @@ final class API: Sendable {
         guard (200..<300).contains(status) else { throw Self.error(data, status) }
     }
 
-    func chat(thread: String, agent: String?, messages: [ChatMessage], onEvent: @MainActor @Sendable (JSON) throws -> Void) async throws {
+    func chat(thread: String, agent: String?, messages: [ChatMessage], onEvent: StreamHandler) async throws {
         let body: [String: Any] = [
             "id": thread,
             "trigger": "submit-message",
             "agent_id": agent ?? NSNull(),
             "messages": messages.map(\.wire),
         ]
-        try await stream("/api/threads/\(thread)/", body: body, onEvent: onEvent)
+        try await stream(request("POST", "/api/threads/\(thread)/", body: body), onEvent: onEvent)
+    }
+
+    func resume(thread: String, offset: Int, onEvent: StreamHandler) async throws -> Bool {
+        try await stream(request("GET", "/api/threads/\(thread)/stream/?offset=\(offset)"), onEvent: onEvent)
+    }
+
+    func stopTurn(thread: String) async throws {
+        let (data, status) = try await send("POST", "/api/threads/\(thread)/stop/")
+        guard (200..<300).contains(status) else { throw Self.error(data, status) }
     }
 }

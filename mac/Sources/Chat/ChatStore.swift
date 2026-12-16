@@ -7,12 +7,15 @@ final class ChatStore {
     var agentID: String?
     var messages: [ChatMessage] = []
     var streaming = false
+    var detached = false
     var loading = false
     var error: String?
     var restoredDraft: String?
     private(set) var failedThreadID: String?
 
     var canRetry: Bool { failedThreadID != nil && failedThreadID == threadID }
+    private(set) var isDurable = false
+    var canCancelReply: Bool { detached || (streaming && isDurable) }
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
@@ -22,6 +25,9 @@ final class ChatStore {
     @ObservationIgnored private var reply: ChatMessage?
     @ObservationIgnored private var lastPublish: ContinuousClock.Instant?
     @ObservationIgnored private var flushTask: Task<Void, Never>?
+    @ObservationIgnored private var nextOffset: Int? {
+        didSet { if (nextOffset != nil) != isDurable { isDurable = nextOffset != nil } }
+    }
     private static let publishInterval = Duration.milliseconds(50)
 
     init(app: AppStore) { self.app = app }
@@ -30,7 +36,7 @@ final class ChatStore {
     var agent: Agent? { app.agents.first { $0.id == agentID } }
 
     func newChat(agent: String? = nil) {
-        stop()
+        leave()
         session &+= 1
         creating = nil
         threadID = nil
@@ -43,7 +49,7 @@ final class ChatStore {
 
     func open(_ id: String) async {
         guard id != threadID || failedThreadID == id else { return }
-        stop()
+        leave()
         session &+= 1
         let session = session
         creating = nil
@@ -55,16 +61,29 @@ final class ChatStore {
         if let thread = app.threads.first(where: { $0.id == id }) { agentID = thread.agent_id }
         loading = true
         do {
-            let history = try await api.history(thread: id)
+            let detail = try await api.threadDetail(id)
             guard self.session == session else { return }
-            messages = history
+            messages = detail.messages
             loading = false
+            if detail.running { followRunningTurn(id) }
         } catch {
             guard self.session == session else { return }
             loading = false
             failedThreadID = id
             if !Self.isCancellation(error) { self.error = error.localizedDescription }
         }
+    }
+
+    func refresh() async {
+        guard let id = threadID, !streaming, !loading else { return }
+        if detached {
+            continueReply()
+            return
+        }
+        let session = session
+        guard let detail = try? await api.threadDetail(id), self.session == session, !streaming else { return }
+        messages = detail.messages
+        if detail.running { followRunningTurn(id) }
     }
 
     func retry() async {
@@ -120,8 +139,9 @@ final class ChatStore {
                 messages.append(reply)
                 self.reply = reply
                 lastPublish = nil
-                try await api.chat(thread: thread, agent: agentID, messages: history) { event in
-                    try self.receive(event, token: token)
+                nextOffset = nil
+                try await api.chat(thread: thread, agent: agentID, messages: history) { event, id in
+                    try self.receive(event, id: id, token: token)
                 }
                 guard generation == token else { return }
                 closeReply(.object(["type": .string("finish")]))
@@ -129,9 +149,79 @@ final class ChatStore {
             } catch {
                 guard generation == token else { return }
                 if unsent != nil { unsend() }
+                if nextOffset != nil, !Self.isCancellation(error) {
+                    reconnect(after: error)
+                    return
+                }
                 closeReply(.object(["type": .string("abort")]))
                 if !Self.isCancellation(error) { self.error = error.localizedDescription }
             }
+        }
+    }
+
+    func continueReply(retry attempt: Int = 0) {
+        guard let thread = threadID, reply != nil, !streaming else { return }
+        generation &+= 1
+        let token = generation
+        streaming = true
+        detached = false
+        error = nil
+        task = Task {
+            defer {
+                if generation == token { streaming = false; task = nil }
+            }
+            do {
+                if attempt > 0 { try await Task.sleep(for: .seconds(min(1 << attempt, 16))) }
+                let running = try await api.resume(thread: thread, offset: nextOffset ?? 0) { event, id in
+                    try self.receive(event, id: id, token: token)
+                }
+                guard generation == token else { return }
+                if running {
+                    closeReply(.object(["type": .string("finish")]))
+                } else {
+                    reply = nil
+                    if let detail = try? await api.threadDetail(thread), generation == token {
+                        messages = detail.messages
+                    }
+                }
+                try? await app.refreshThreads()
+            } catch {
+                guard generation == token, !Self.isCancellation(error) else { return }
+                reconnect(after: error, attempt: attempt + 1)
+            }
+        }
+    }
+
+    func cancelReply() {
+        guard let thread = threadID else { return stop() }
+        guard nextOffset != nil || detached else { return stop() }
+        let wasDetached = detached
+        let session = session
+        Task {
+            do { try await api.stopTurn(thread: thread) } catch { self.error = error.localizedDescription }
+            if wasDetached, self.session == session { continueReply() }
+        }
+    }
+
+    private func followRunningTurn(_ thread: String) {
+        guard reply == nil, !streaming else { return }
+        let reply = ChatMessage(id: UUID().uuidString, role: "assistant", parts: [])
+        messages.append(reply)
+        self.reply = reply
+        lastPublish = nil
+        nextOffset = 0
+        continueReply()
+    }
+
+    private func reconnect(after error: Error, attempt: Int = 1) {
+        publishReply()
+        streaming = false
+        task = nil
+        detached = true
+        if attempt <= 4 {
+            continueReply(retry: attempt)
+        } else {
+            self.error = error.localizedDescription
         }
     }
 
@@ -140,12 +230,25 @@ final class ChatStore {
         task = nil
         generation &+= 1
         if unsent != nil { unsend() }
-        closeReply(.object(["type": .string("abort")]))
         streaming = false
+        if nextOffset != nil, reply != nil {
+            publishReply()
+            detached = true
+            return
+        }
+        closeReply(.object(["type": .string("abort")]))
     }
 
-    private func receive(_ event: JSON, token: Int) throws {
+    private func leave() {
+        stop()
+        reply = nil
+        detached = false
+        nextOffset = nil
+    }
+
+    private func receive(_ event: JSON, id: Int?, token: Int) throws {
         guard generation == token else { throw CancellationError() }
+        if let id { nextOffset = id + 1 }
         guard reply != nil else { return }
         try StreamReducer.apply(event, to: &reply!)
         switch event["type"]?.string {
@@ -177,6 +280,8 @@ final class ChatStore {
     }
 
     private func closeReply(_ event: JSON?) {
+        detached = false
+        nextOffset = nil
         guard reply != nil else { return }
         if let event { try? StreamReducer.apply(event, to: &reply!) }
         publishReply()
