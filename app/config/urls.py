@@ -6,6 +6,7 @@ from django_ai_sdk.contrib import ninja as ai_sdk_routers
 from ninja import NinjaAPI
 from ninja.security import SessionAuth
 
+from studio.views.agent_limits import router as agent_limits_router
 from studio.views.ninja import router as studio_router
 from studio.views.oversight import router as oversight_router
 
@@ -14,6 +15,7 @@ ai_sdk_routers.register_error_handlers(api)
 
 api.add_router("/", ai_sdk_routers.get_threads_router())
 api.add_router("/", ai_sdk_routers.get_agents_router())
+api.add_router("/", agent_limits_router)
 api.add_router("/", ai_sdk_routers.get_workflows_router())
 api.add_router("/memories", ai_sdk_routers.get_memories_router())
 api.add_router("/integrations", ai_sdk_routers.get_integrations_router())
