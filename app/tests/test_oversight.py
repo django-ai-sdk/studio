@@ -45,7 +45,6 @@ class SaysNo(Judge):
 
 @pytest.fixture(autouse=True)
 def no_model_judges() -> Any:
-    """SaysNo answers for both Studio judges; a registered judge wins over JUDGES."""
     with patch.dict(judges._registered, clear=True):
         register_judge("classifier", SaysNo())
         register_judge("judge", SaysNo())
@@ -140,7 +139,6 @@ def test_a_policy_shows_its_lenses_and_rules_per_stage(staff: Any) -> None:
     rule = next(rule for rule in gate["rules"] if rule["name"] == "alert_legal")
     assert rule["mode"] == rule["code_mode"] == "enforce"
     assert rule["when"] == {"lens": "legal_risk", "op": "is_true"}
-    # changed in v2: decision 5 (one notify entry, the redundant alert went)
     assert [action["kind"] for action in rule["then"]] == ["notify"]
     assert staff.get("/api/oversight/policies/nope/").status_code == 404
 
@@ -188,7 +186,6 @@ def test_a_message_turn_is_found_by_the_answer_id(staff: Any) -> None:
 
 @pytest.fixture
 def studio_judges(settings: Any) -> None:
-    """Studio's own JUDGES, without the SaysNo judges the autouse fixture registers."""
     judges._registered.clear()
     invalidate_policy()
     settings.AI_SDK_OVERSIGHT = studio_settings.AI_SDK_OVERSIGHT
@@ -247,7 +244,6 @@ async def test_legal_risk_raises_the_turn_and_tells_the_legal_notifier() -> None
     assert (turn.policy, turn.severity) == ("studio", "high")
     match = await RuleMatch.objects.aget(turn=turn, rule="alert_legal")
     assert match.acted
-    # changed in v2: decision 5 (one notify entry, the redundant alert went)
     assert match.actions == [{"kind": "notify", "to": ["legal"], "severity": "high"}]
     assert [(event["rule"], event["severity"], names) for event, names in queued] == [
         ("alert_legal", "high", ["legal"])
