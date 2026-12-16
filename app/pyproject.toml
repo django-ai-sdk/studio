@@ -4,7 +4,7 @@ version = "0.0.0"
 description = "Studio, a Django project built on django-ai-sdk."
 requires-python = ">=3.12"
 dependencies = [
-  "django-ai-sdk[qdrant,mcp,files,dbos]",
+  "django-ai-sdk[qdrant,mcp,files,dbos,durable-streams]",
   "daphne>=4.2.3",
   "ddgs-haystack>=2.0.0",
   "django-allauth[headless]>=65.22.1",

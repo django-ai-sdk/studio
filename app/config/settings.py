@@ -143,6 +143,9 @@ AI_SDK_EMBEDDINGS_DIM = env.int("AI_SDK_EMBEDDINGS_DIM", default=384)
 
 AI_SDK_VECTOR_STORE_PATH = "stores/"
 
+AI_SDK_DURABLE_STREAMS = env.bool("AI_SDK_DURABLE_STREAMS", default=True)
+AI_SDK_DURABLE_STREAMS_PATH = str(BASE_DIR / "streams")
+
 AI_SDK_ALLOWED_FILES = {
     ".md": "text/markdown",
     ".markdown": "text/markdown",
