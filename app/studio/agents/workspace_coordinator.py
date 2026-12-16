@@ -11,6 +11,7 @@ from django_ai_sdk.agents import auto_register
 from django_ai_sdk.common import prompt
 from django_ai_sdk.generators import openai_responses_chat
 from django_ai_sdk.permissions import IsAdminUser
+from django_ai_sdk.storage.db import DbStorageAdapter
 from haystack.tools import Tool
 
 
@@ -123,6 +124,7 @@ class TicketLookupAgent(Agent):
 @auto_register
 class WorkspaceCoordinatorAgent(Agent):
     name = "Workspace Coordinator"
+    storage_adapter = DbStorageAdapter
     description = "A coordinator that delegates calendar and ticket tasks to workspace subagents."
     model = settings.AI_SDK_DEFAULT_MODEL
     llm = openai_responses_chat
