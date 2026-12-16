@@ -34,3 +34,22 @@ struct IntegrationStatusBadge: View {
             .foregroundStyle(status == "active" ? .green : .orange)
     }
 }
+
+struct IntegrationToolList: View {
+    let toolNames: [String]
+
+    var body: some View {
+        FlowLayout(spacing: 4) {
+            ForEach(toolNames, id: \.self) { name in
+                Text(name)
+                    .font(.caption.monospaced())
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.quaternary, in: Capsule())
+                    .textSelection(.enabled)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 2)
+    }
+}
