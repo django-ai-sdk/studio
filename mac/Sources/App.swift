@@ -22,7 +22,7 @@ struct StudioApp: App {
             RootView()
                 .environment(store)
                 .environment(store.chat)
-                .tint(StudioLogo.brandGreen)
+                .studioTheme()
                 #if os(macOS)
                 .frame(minWidth: 820, minHeight: 520)
                 #endif
@@ -35,7 +35,7 @@ struct StudioApp: App {
         Settings {
             SettingsView()
                 .environment(store)
-                .tint(StudioLogo.brandGreen)
+                .studioTheme()
         }
         #endif
     }
@@ -540,6 +540,9 @@ struct SettingsView: View {
                 .font(.callout)
             } header: {
                 Text("Server")
+            }
+            Section("Appearance") {
+                AppearancePicker()
             }
             Section("Account") {
                 if store.loggedIn == true {
