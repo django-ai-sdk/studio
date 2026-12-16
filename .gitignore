@@ -15,4 +15,7 @@ __pycache__/
 db.sqlite3*
 app/memories/
 app/stores/
+app/streams/
 app/showcase.sqlite3*
+app/certs/
+app/.env.*

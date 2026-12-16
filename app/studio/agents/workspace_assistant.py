@@ -16,21 +16,15 @@ from django_ai_sdk.files import (
 from django_ai_sdk.generators import openai_responses_chat
 from django_ai_sdk.memories.models import Entry
 from django_ai_sdk.protocols.vercel import VercelProtocolHandler
-from django_ai_sdk.rags import (
-    BM25QueryExpanderRAG,
-    BM25QueryExpanderRAGConfig,
-    QdrantBM25HybridRAG,
-    QdrantBM25HybridRAGConfig,
-)
+from django_ai_sdk.rags import QdrantBM25HybridRAG, QdrantBM25HybridRAGConfig
 from django_ai_sdk.rags.config import QdrantStorageConfig
 from django_ai_sdk.rags.provider import RAGProvider
 from django_ai_sdk.storage.db import DbStorageAdapter
 
+from studio.agents.document_extraction import DocumentExtractionAgent
+from studio.agents.transforms import DocumentExtractionTransform
 from studio.tools import get_memory_file, get_memory_files, get_today
 from studio.tools.memories import FileLookupMixin
-
-from .document_extraction import DocumentExtractionAgent
-from .transforms import DocumentExtractionTransform
 
 if TYPE_CHECKING:
     from django.db.models import QuerySet
@@ -115,24 +109,7 @@ class WorkspaceAssistantAgent(FileLookupMixin, Agent):
             return Entry.objects.filter(memory_id=memory_id)
         return Entry.objects.all()
 
-    async def get_rag_pipeline_bm25(
-        self, memory_id: str | None = None
-    ) -> BM25QueryExpanderRAG | None:
-        documents = await self.get_rag_documents(memory_id)
-        if not documents:
-            return None
-
-        return BM25QueryExpanderRAG(
-            documents=documents,
-            config=BM25QueryExpanderRAGConfig(
-                top_k=5,
-                n_expansions=4,
-            ),
-        )
-
-    async def get_rag_pipeline_qdrant(
-        self, memory_id: str | None = None
-    ) -> QdrantBM25HybridRAG | None:
+    async def get_rag_pipeline(self, memory_id: str | None = None) -> QdrantBM25HybridRAG | None:
         documents = await self.get_rag_documents(memory_id)
         if not documents:
             return None
@@ -147,9 +124,6 @@ class WorkspaceAssistantAgent(FileLookupMixin, Agent):
                 storage=QdrantStorageConfig.from_settings(memory_id),
             ),
         )
-
-    async def get_rag_pipeline(self, memory_id: str | None = None) -> QdrantBM25HybridRAG | None:
-        return await self.get_rag_pipeline_qdrant(memory_id)
 
     async def get_rag_tools(self, thread_id: str, **kwargs: Any) -> list[Any]:
         rag_tools = await super().get_rag_tools(thread_id, **kwargs)

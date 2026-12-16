@@ -25,7 +25,7 @@ services:
         else
           uv venv --allow-existing /venv
           uv export --frozen --no-dev --no-hashes --no-emit-package django-ai-sdk -o /tmp/requirements.txt
-          uv pip install --python /venv --prerelease allow --reinstall-package django-ai-sdk -r /tmp/requirements.txt "django-ai-sdk[qdrant,mcp,files,dbos]"
+          uv pip install --python /venv --prerelease allow --reinstall-package django-ai-sdk -r /tmp/requirements.txt "django-ai-sdk[qdrant,mcp,files,dbos,durable-streams]"
         fi
         /venv/bin/python manage.py migrate
         exec /venv/bin/python manage.py runserver 0.0.0.0:8000
@@ -42,6 +42,25 @@ services:
     depends_on:
       web: {condition: service_healthy}
 
+  tunnel:
+    image: tailscale/tailscale:v1.104.7
+    profiles: [tunnel]
+    hostname: studio
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      TS_HOSTNAME: studio
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    volumes:
+      - tunnel-state:/var/lib/tailscale
+      - ./tunnel/serve.json:/config/serve.json:ro
+    depends_on:
+      web: {condition: service_healthy}
+
 volumes:
   venv:
   uv-cache:
+  tunnel-state:

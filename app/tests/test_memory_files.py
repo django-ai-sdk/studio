@@ -11,7 +11,7 @@ from studio.tools import memories
 list_memory_files = async_to_sync(memories.list_memory_files)
 
 
-def _extraction(summary: str, keywords: list[str], facts: tuple[str, ...] = ()) -> dict:
+def build_extraction(summary: str, keywords: list[str], facts: tuple[str, ...] = ()) -> dict:
     return {
         "summary": summary,
         "keywords": list(keywords),
@@ -37,15 +37,15 @@ def test_keywords_filter_files() -> None:
     memory = Memory.objects.create(name="Lessons")
     ThreadMemory.objects.create(thread=thread, memory=memory)
     Entry.objects.create(
-        memory=memory, name="ll-01.pdf", data=_extraction("Lessons learned 2026", ["safety"])
+        memory=memory, name="ll-01.pdf", data=build_extraction("Lessons learned 2026", ["safety"])
     )
     Entry.objects.create(
         memory=memory,
         name="ll-02.pdf",
-        data=_extraction("Incident review", ["lesson"], ["Happened in 2026"]),
+        data=build_extraction("Incident review", ["lesson"], ["Happened in 2026"]),
     )
     Entry.objects.create(
-        memory=memory, name="ll-03.pdf", data=_extraction("Lessons learned 2025", ["safety"])
+        memory=memory, name="ll-03.pdf", data=build_extraction("Lessons learned 2025", ["safety"])
     )
     tid = str(thread.id)
 

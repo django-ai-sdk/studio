@@ -6,6 +6,7 @@ from django_ai_sdk.adapters.suggestions import DefaultSuggestionGenerator
 from django_ai_sdk.agents import auto_register
 from django_ai_sdk.common import prompt
 from django_ai_sdk.generators import openai_responses_chat
+from django_ai_sdk.storage.db import DbStorageAdapter
 
 from studio.tools import fetch_page_tool, search_web_tool
 
@@ -60,6 +61,7 @@ class ResearchPlannerAgent(Agent):
 @auto_register
 class DeepResearchAgent(Agent):
     name = "Deep Research Agent"
+    storage_adapter = DbStorageAdapter
     description = "Delegates multi-step web research to a hidden research subagent."
     model = settings.AI_SDK_DEFAULT_MODEL
     llm = openai_responses_chat

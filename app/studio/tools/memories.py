@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import difflib
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from django.db.models import Q
@@ -113,9 +114,6 @@ async def list_memory_file(thread_id: str, filename: str) -> list[dict] | dict:
 
 
 def get_memory_files(thread_id: str = "", **kwargs: object) -> Tool:
-    async def _run(keywords: list[str] | None = None, **_: object) -> list[dict] | dict:
-        return await list_memory_files(thread_id, keywords)
-
     return Tool(
         name="get_files",
         description=prompt("""\
@@ -155,7 +153,7 @@ def get_memory_files(thread_id: str = "", **kwargs: object) -> Tool:
             },
             "required": [],
         },
-        async_function=_run,
+        async_function=partial(list_memory_files, thread_id),
     )
 
 
@@ -182,9 +180,6 @@ async def look_up_file(thread_id: str, filename: str) -> list[dict] | dict:
 
 
 def get_memory_file(thread_id: str = "", **kwargs: object) -> Tool:
-    async def _run(filename: str) -> list[dict] | dict:
-        return await look_up_file(thread_id, filename)
-
     return Tool(
         name="get_file",
         description=(
@@ -208,7 +203,7 @@ def get_memory_file(thread_id: str = "", **kwargs: object) -> Tool:
             },
             "required": ["filename"],
         },
-        async_function=_run,
+        async_function=partial(look_up_file, thread_id),
     )
 
 

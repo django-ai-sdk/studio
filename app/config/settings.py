@@ -15,7 +15,10 @@ SECRET_KEY = env(
     "SECRET_KEY", default="django-insecure-bu5o)x@7lydjdtfn92=mtwc4sobt=7(*-l)pc_s@-pqqnj97(2"
 )
 DEBUG = env("DEBUG")
-ALLOWED_HOSTS: list[str] = []
+ALLOWED_HOSTS: list[str] = env.list(
+    "ALLOWED_HOSTS",
+    default=["localhost", "127.0.0.1", "[::1]", ".ts.net", "web"] if DEBUG else [],
+)
 
 if DEBUG:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
@@ -140,6 +143,9 @@ AI_SDK_EMBEDDINGS_DIM = env.int("AI_SDK_EMBEDDINGS_DIM", default=384)
 
 AI_SDK_VECTOR_STORE_PATH = "stores/"
 
+AI_SDK_DURABLE_STREAMS = env.bool("AI_SDK_DURABLE_STREAMS", default=True)
+AI_SDK_DURABLE_STREAMS_PATH = str(BASE_DIR / "streams")
+
 AI_SDK_ALLOWED_FILES = {
     ".md": "text/markdown",
     ".markdown": "text/markdown",
@@ -200,8 +206,7 @@ AI_SDK_AGENTS = [
 
 OVERSIGHT_CLASSIFIER_MODEL = env("OVERSIGHT_CLASSIFIER_MODEL", default="openai/gpt-oss-120b")
 OVERSIGHT_JUDGE_MODEL = env("OVERSIGHT_JUDGE_MODEL", default="google/gemma-4-31B-it")
-# gpt-oss at its default effort overruns the classifier's 2.5 s and fails closed.
-_CLASSIFIER_KWARGS = (
+OVERSIGHT_CLASSIFIER_KWARGS = (
     {"generation_kwargs": {"reasoning": {"effort": "low"}}}
     if "gpt-oss" in OVERSIGHT_CLASSIFIER_MODEL
     else {}
@@ -213,7 +218,7 @@ AI_SDK_OVERSIGHT = {
             "kind": "llm",
             "model": OVERSIGHT_CLASSIFIER_MODEL,
             "timeout": 2.5,
-            **_CLASSIFIER_KWARGS,
+            **OVERSIGHT_CLASSIFIER_KWARGS,
         },
         "judge": {"kind": "llm", "model": OVERSIGHT_JUDGE_MODEL},
     },
@@ -255,7 +260,6 @@ AI_SDK_WORKFLOWS = {
 
 AI_SDK_PERMISSIONS = {
     "memory": ["studio.permissions.AllowAnonymousMemoryPermission"],
-    "thread": ["studio.permissions.DemoThreadPermission"],
     "oversight": ["studio.permissions.StudioOversightPermission"],
     "workflow": ["studio.permissions.StudioWorkflowPermission"],
 }

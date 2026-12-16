@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from django.core.management.base import BaseCommand
+from django.utils.module_loading import import_string
 from django_ai_sdk.agents.models import AgentSettings
 from django_ai_sdk.utils import resolve_setting
 
-_MODEL = resolve_setting("AI_SDK_DEFAULT_MODEL", "gpt-4o")
+MODEL = resolve_setting("AI_SDK_DEFAULT_MODEL", "gpt-4o")
 
-_AGENTS = [
+AGENTS = [
     {
         "name": "General Agent",
         "slug": "general",
@@ -62,23 +63,18 @@ class Command(BaseCommand):
         base_class = ""
         bases = resolve_setting("AI_SDK_RUNTIME_AGENT_BASES", [])
         if bases:
-            cls_path = bases[0]
-            parts = cls_path.rsplit(".", 1)
-            if len(parts) == 2:
-                from django.utils.module_loading import import_string
+            try:
+                cls = import_string(bases[0])
+                base_class = f"{cls.__module__}.{cls.__qualname__}"
+            except ImportError:
+                base_class = ""
 
-                try:
-                    cls = import_string(cls_path)
-                    base_class = f"{cls.__module__}.{cls.__qualname__}"
-                except ImportError:
-                    base_class = ""
-
-        for data in _AGENTS:
+        for data in AGENTS:
             AgentSettings.objects.create(
                 name=data["name"],
                 slug=data["slug"],
                 agent=base_class,
-                model=_MODEL,
+                model=MODEL,
                 system_prompt=data.get("system_prompt", ""),
                 tools=data.get("tools", []),
                 integrations=data.get("integrations", []),
@@ -90,4 +86,4 @@ class Command(BaseCommand):
             )
             self.stdout.write(f"  Created: {data['name']}")
 
-        self.stdout.write(self.style.SUCCESS(f"Created {len(_AGENTS)} demo agents."))
+        self.stdout.write(self.style.SUCCESS(f"Created {len(AGENTS)} demo agents."))
