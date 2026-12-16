@@ -2,18 +2,38 @@ name: CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
+    branches: [main]
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
-  build:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      mac: ${{ steps.filter.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect changed parts
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            mac:
+              - 'mac/**'
+              - '.github/workflows/ci.yml'
+
+  mac:
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
     runs-on: xcode-27
     defaults:
       run:
@@ -43,3 +63,4 @@ jobs:
         run: |
           brew install xcodegen
           just ios-build
+
