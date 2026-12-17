@@ -40,6 +40,7 @@ class UserDetailSchema(Schema):
     last_name: str
     email: str
     is_staff: bool
+    is_superuser: bool
 
 
 class UserUpdateSchema(Schema):

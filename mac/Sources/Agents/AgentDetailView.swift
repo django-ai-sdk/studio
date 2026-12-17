@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 struct AgentDetailView: View {
@@ -6,6 +7,7 @@ struct AgentDetailView: View {
 
     @Environment(AppStore.self) private var app
     @Environment(AgentsModel.self) private var model
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var info: AgentInfo?
     @State private var tools: AgentTools?
     @State private var error: String?
@@ -186,9 +188,7 @@ struct AgentDetailView: View {
                         HStack {
                             Label(integration.label, systemImage: "puzzlepiece.extension")
                             Spacer()
-                            Text(integration.status.capitalized)
-                                .font(.caption)
-                                .foregroundStyle(integration.status == "active" ? .green : .orange)
+                            IntegrationStatusBadge(status: integration.status)
                             connectionMenu(integration.server_name)
                         }
                     }
@@ -201,9 +201,13 @@ struct AgentDetailView: View {
 
     @ViewBuilder private func connectionMenu(_ name: String) -> some View {
         if let option = model.integrations.first(where: { $0.name == name }),
-           option.supports_connect == true, option.connected == true {
+           option.supports_connect == true {
             if changingIntegration == name {
                 ProgressView().controlSize(.small)
+            } else if option.connected != true {
+                Button("Connect") { Task { await connect(name) } }
+                    .controlSize(.small)
+                    .help("Sign in to \(option.label) in your browser")
             } else {
                 Menu("Connection", systemImage: "ellipsis.circle") {
                     Button("Reconnect", systemImage: "arrow.clockwise") { Task { await reconnect(name) } }
@@ -263,6 +267,10 @@ struct AgentDetailView: View {
         } else {
             await model.reloadIntegrations(app.api)
         }
+    }
+
+    private func connect(_ name: String) async {
+        await changeConnection(name) { try await webAuthenticationSession.connectIntegration(name, api: app.api) }
     }
 
     private func reconnect(_ name: String) async {

@@ -116,6 +116,14 @@ def test_me_says_whether_the_user_is_staff(staff: Any) -> None:
 
 
 @pytest.mark.django_db
+def test_me_says_whether_the_user_is_a_superuser(client: Any, django_user_model: Any) -> None:
+    client.force_login(
+        django_user_model.objects.create(email="root@example.com", is_superuser=True)
+    )
+    assert client.get("/api/users/me/").json()["is_superuser"] is True
+
+
+@pytest.mark.django_db
 def test_the_console_routes_need_an_overseer(client: Any, django_user_model: Any) -> None:
     client.force_login(django_user_model.objects.create(email="member@example.com"))
     assert client.get("/api/oversight/policies/").status_code == 403

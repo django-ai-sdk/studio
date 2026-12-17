@@ -93,7 +93,13 @@ struct IntegrationOption: Decodable, Hashable, Identifiable {
     let kind: String?
     let connected: Bool?
     var supports_connect: Bool? = nil
+    var status: String? = nil
+    var detail: String? = nil
     var id: String { name }
+}
+
+struct IntegrationConnectStart: Decodable {
+    let redirect_url: URL
 }
 
 struct MemoryOption: Decodable, Hashable, Identifiable {
@@ -147,7 +153,7 @@ struct GroupOption: Decodable, Hashable, Identifiable {
 }
 
 extension API {
-    private func ok(_ method: String, _ path: String, body: Any? = nil) async throws {
+    func ok(_ method: String, _ path: String, body: Any? = nil) async throws {
         let (data, status) = try await send(method, path, body: body)
         guard (200..<300).contains(status) else { throw Self.error(data, status) }
     }
@@ -182,6 +188,17 @@ extension API {
 
     func integrations() async throws -> [IntegrationOption] {
         try await json([IntegrationOption].self, "GET", "/api/integrations/")
+    }
+
+    func connectIntegration(_ name: String, returnURL: String) async throws -> URL {
+        try await json(
+            IntegrationConnectStart.self, "POST", "/api/integrations/\(name)/connect",
+            body: ["return_url": returnURL]
+        ).redirect_url
+    }
+
+    func completeIntegration(_ name: String, code: String, state: String) async throws {
+        try await ok("POST", "/api/integrations/\(name)/complete", body: ["code": code, "state": state])
     }
 
     func reconnectIntegration(_ name: String) async throws {
