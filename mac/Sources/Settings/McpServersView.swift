@@ -6,10 +6,10 @@ struct McpServersView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var model = McpServersModel()
     @State private var editorTarget: EditorTarget?
-    @State private var changingServer: String?
+    @State private var changingIntegration: String?
     @State private var connectionError: String?
     @State private var deleteError: String?
-    @State private var serverToDisconnect: McpServer?
+    @State private var integrationToDisconnect: IntegrationOption?
     @State private var serverToDelete: McpServer?
 
     private enum EditorTarget: Identifiable {
@@ -45,13 +45,13 @@ struct McpServersView: View {
             }
             .errorAlert("Couldn’t Change Connection", error: $connectionError)
             .errorAlert("Couldn’t Delete Server", error: $deleteError)
-            .confirmationDialog("Disconnect \(serverToDisconnect?.displayName ?? "")?",
-                                isPresented: Binding(get: { serverToDisconnect != nil },
-                                                     set: { if !$0 { serverToDisconnect = nil } }),
-                                presenting: serverToDisconnect) { server in
-                Button("Disconnect", role: .destructive) { Task { await disconnect(server.name) } }
-            } message: { server in
-                Text("Agents can’t use \(server.displayName) for you until you connect it again in the browser.")
+            .confirmationDialog("Disconnect \(integrationToDisconnect?.label ?? "")?",
+                                isPresented: Binding(get: { integrationToDisconnect != nil },
+                                                     set: { if !$0 { integrationToDisconnect = nil } }),
+                                presenting: integrationToDisconnect) { option in
+                Button("Disconnect", role: .destructive) { Task { await disconnect(option.name) } }
+            } message: { option in
+                Text("Agents can’t use \(option.label) for you until you connect it again in the browser.")
             }
             .confirmationDialog("Delete \(serverToDelete?.displayName ?? "")?",
                                 isPresented: Binding(get: { serverToDelete != nil },
@@ -72,32 +72,90 @@ struct McpServersView: View {
             ErrorCallout(message: error) { Task { await model.reload(app.api) } }
                 .padding()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if model.servers.isEmpty {
-            ContentUnavailableView {
-                Label("No MCP Servers", systemImage: "server.rack")
-            } description: {
-                Text("Add a server to give your agents its tools.")
-            } actions: {
-                Button("Add MCP Server") { editorTarget = .create }
-            }
         } else {
             Form {
+                if !model.builtInIntegrations.isEmpty {
+                    Section {
+                        ForEach(model.builtInIntegrations) { option in
+                            builtInRow(option)
+                                .contextMenu { connectionActions(option, canConnect: canConnect(option)) }
+                        }
+                    } header: {
+                        Text("Built-in")
+                    } footer: {
+                        Text("Set up by your server admin.")
+                    }
+                }
                 Section {
+                    if model.servers.isEmpty {
+                        ContentUnavailableView {
+                            Label("No MCP Servers", systemImage: "server.rack")
+                        } description: {
+                            Text("Add a server to give your agents its tools.")
+                        } actions: {
+                            Button("Add MCP Server") { editorTarget = .create }
+                        }
+                    }
                     ForEach(model.servers) { server in
                         row(server)
                             .contextMenu { actions(server) }
                     }
+                } header: {
+                    Text("MCP Servers")
                 } footer: {
-                    #if os(macOS)
-                    HStack {
-                        Spacer()
-                        Button("Add MCP Server…") { editorTarget = .create }
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Servers you add are private to you unless an admin shares them.")
+                        #if os(macOS)
+                        if !model.servers.isEmpty {
+                            Spacer()
+                            Button("Add MCP Server…") { editorTarget = .create }
+                        }
+                        #endif
                     }
-                    #endif
                 }
             }
             .formStyle(.grouped)
             .refreshable { await model.reload(app.api) }
+        }
+    }
+
+    private func builtInRow(_ option: IntegrationOption) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(option.label).lineLimit(1)
+                Text(kindTitle(option.kind))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if option.status != "active", let note = option.detail ?? option.hint, !note.isEmpty {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+            Spacer(minLength: 8)
+            if let status = option.status {
+                IntegrationStatusBadge(status: status)
+            }
+            if changingIntegration == option.name {
+                ProgressView().controlSize(.small)
+            } else {
+                if canConnect(option) {
+                    Button("Connect") { Task { await connect(option.name) } }
+                        .controlSize(.small)
+                        .help("Sign in to \(option.label) in your browser")
+                }
+                actionsMenu(label: option.label) { connectionActions(option, canConnect: canConnect(option)) }
+            }
+        }
+    }
+
+    private func kindTitle(_ kind: String?) -> String {
+        switch kind {
+        case "api": "API"
+        case "token": "Token"
+        case "oauth": "OAuth"
+        default: kind?.capitalized ?? ""
         }
     }
 
@@ -122,7 +180,7 @@ struct McpServersView: View {
             }
             Spacer(minLength: 8)
             status(server)
-            if changingServer == server.name {
+            if changingIntegration == server.name {
                 ProgressView().controlSize(.small)
             } else {
                 if canConnect(server) {
@@ -130,16 +188,20 @@ struct McpServersView: View {
                         .controlSize(.small)
                         .help("Sign in to \(server.displayName) in your browser")
                 }
-                Menu("Actions", systemImage: "ellipsis.circle") { actions(server) }
-                    .labelStyle(.iconOnly)
-                    #if os(macOS)
-                    .menuStyle(.borderlessButton)
-                    #endif
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .help("Manage \(server.displayName)")
+                actionsMenu(label: server.displayName) { actions(server) }
             }
         }
+    }
+
+    private func actionsMenu(label: String, @ViewBuilder _ items: () -> some View) -> some View {
+        Menu("Actions", systemImage: "ellipsis.circle", content: items)
+            .labelStyle(.iconOnly)
+            #if os(macOS)
+            .menuStyle(.borderlessButton)
+            #endif
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Manage \(label)")
     }
 
     @ViewBuilder private func status(_ server: McpServer) -> some View {
@@ -152,15 +214,8 @@ struct McpServersView: View {
     }
 
     @ViewBuilder private func actions(_ server: McpServer) -> some View {
-        let option = model.integrations[server.name]
-        if canConnect(server) {
-            Button("Connect", systemImage: "link") { Task { await connect(server.name) } }
-        }
-        if option != nil {
-            Button("Reconnect", systemImage: "arrow.clockwise") { Task { await reconnect(server.name) } }
-        }
-        if option?.supports_connect == true, option?.connected == true {
-            Button("Disconnect…", systemImage: "xmark.circle", role: .destructive) { serverToDisconnect = server }
+        if let option = model.integrations[server.name] {
+            connectionActions(option, canConnect: canConnect(server))
         }
         if server.can_manage {
             Divider()
@@ -169,9 +224,23 @@ struct McpServersView: View {
         }
     }
 
+    @ViewBuilder private func connectionActions(_ option: IntegrationOption, canConnect: Bool) -> some View {
+        if canConnect {
+            Button("Connect", systemImage: "link") { Task { await connect(option.name) } }
+        }
+        Button("Reconnect", systemImage: "arrow.clockwise") { Task { await reconnect(option.name) } }
+        if option.supports_connect == true, option.connected == true {
+            Button("Disconnect…", systemImage: "xmark.circle", role: .destructive) { integrationToDisconnect = option }
+        }
+    }
+
     private func canConnect(_ server: McpServer) -> Bool {
         guard server.authKind == .oauth, let option = model.integrations[server.name] else { return false }
-        return option.supports_connect == true && option.connected != true
+        return canConnect(option)
+    }
+
+    private func canConnect(_ option: IntegrationOption) -> Bool {
+        option.supports_connect == true && option.connected != true
     }
 
     private func connect(_ name: String) async {
@@ -187,8 +256,8 @@ struct McpServersView: View {
     }
 
     private func changeConnection(_ name: String, _ change: () async throws -> Void) async {
-        changingServer = name
-        defer { changingServer = nil }
+        changingIntegration = name
+        defer { changingIntegration = nil }
         do {
             try await change()
         } catch {

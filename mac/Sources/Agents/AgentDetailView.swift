@@ -183,10 +183,16 @@ struct AgentDetailView: View {
                 ForEach(tools.tools) { ToolRow(tool: $0) }
                 ForEach(tools.integrations ?? []) { integration in
                     DisclosureGroup {
-                        ForEach(integration.tool_names, id: \.self) { Text($0).font(.callout.monospaced()) }
+                        IntegrationToolList(toolNames: integration.tool_names)
                     } label: {
                         HStack {
-                            Label(integration.label, systemImage: "puzzlepiece.extension")
+                            Label {
+                                Text(integration.label)
+                                    + Text(" · \(integration.tool_names.count) \(integration.tool_names.count == 1 ? "tool" : "tools")")
+                                    .foregroundStyle(.secondary)
+                            } icon: {
+                                Image(systemName: "puzzlepiece.extension")
+                            }
                             Spacer()
                             IntegrationStatusBadge(status: integration.status)
                             connectionMenu(integration.server_name)

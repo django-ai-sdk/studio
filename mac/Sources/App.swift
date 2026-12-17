@@ -37,7 +37,7 @@ struct StudioApp: App {
                 Tab("General", systemImage: "gearshape") {
                     SettingsView()
                 }
-                Tab("MCP Servers", systemImage: "server.rack") {
+                Tab("Integrations", systemImage: "puzzlepiece.extension") {
                     McpServersView()
                         .frame(width: 560, height: 420)
                 }
@@ -418,7 +418,7 @@ struct MainView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var compactColumn: NavigationSplitViewColumn = .sidebar
-    @State private var showsMcpServers = false
+    @State private var showsIntegrations = false
     #endif
 
     var body: some View {
@@ -506,7 +506,7 @@ struct MainView: View {
                         Menu("Account", systemImage: "person.crop.circle") {
                             if let account = store.account, !account.isEmpty { Text(account) }
                             Text(store.serverLabel)
-                            Button("MCP Servers", systemImage: "server.rack") { showsMcpServers = true }
+                            Button("Integrations", systemImage: "puzzlepiece.extension") { showsIntegrations = true }
                             Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                                 Task { await store.logout() }
                             }
@@ -519,14 +519,14 @@ struct MainView: View {
         } detail: {
             detail
         }
-        .sheet(isPresented: $showsMcpServers) {
+        .sheet(isPresented: $showsIntegrations) {
             NavigationStack {
                 McpServersView()
-                    .navigationTitle("MCP Servers")
+                    .navigationTitle("Integrations")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Done") { showsMcpServers = false }
+                            Button("Done") { showsIntegrations = false }
                         }
                     }
             }
